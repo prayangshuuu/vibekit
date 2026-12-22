@@ -82,6 +82,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->hasMany(Passkey::class);
     }
 
+    /**
+     * @return HasMany<OauthIdentity, $this>
+     */
+    public function oauthIdentities(): HasMany
+    {
+        return $this->hasMany(OauthIdentity::class);
+    }
+
     public function ensureWebauthnHandle(): string
     {
         if (is_string($this->webauthn_user_handle) && $this->webauthn_user_handle !== '') {

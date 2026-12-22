@@ -43,12 +43,16 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (Throwable $e, Request $request) {
-            if (! $request->is('api/v1/*')) {
-                return null;
+            if ($e instanceof ApiException) {
+                if ($request->is('api/v1/*') || $request->expectsJson()) {
+                    return ApiError::response($request, $e->statusCode, $e->errorCode, $e->getMessage(), $e->details, $e->headers);
+                }
+
+                return response($e->getMessage(), $e->statusCode, $e->headers);
             }
 
-            if ($e instanceof ApiException) {
-                return ApiError::response($request, $e->statusCode, $e->errorCode, $e->getMessage(), $e->details, $e->headers);
+            if (! $request->is('api/v1/*')) {
+                return null;
             }
 
             if ($e instanceof ValidationException) {

@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\EmailOtpController;
+use App\Http\Controllers\Auth\OAuthController;
 use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
@@ -29,7 +30,11 @@ Route::middleware('guest')->group(function (): void {
 
     Route::post('/login/passkey/options', [PasskeyController::class, 'authenticationOptions'])->name('login.passkey.options');
     Route::post('/login/passkey/verify', [PasskeyController::class, 'authenticate'])->name('login.passkey.verify');
+
+    Route::get('/oauth/{provider}/redirect', [OAuthController::class, 'redirect'])->name('oauth.redirect');
 });
+
+Route::get('/oauth/{provider}/callback', [OAuthController::class, 'callback'])->name('oauth.callback');
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
 
@@ -42,6 +47,8 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
     Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
 
     Route::middleware(RequireSudo::class)->group(function (): void {
+        Route::get('/oauth/{provider}/link', [OAuthController::class, 'linkRedirect'])->name('oauth.link');
+        Route::delete('/oauth/{provider}', [OAuthController::class, 'unlink'])->name('oauth.unlink');
         Route::post('/security/passkeys/options', [PasskeyController::class, 'registrationOptions'])->name('security.passkeys.options');
         Route::post('/security/passkeys', [PasskeyController::class, 'register'])->name('security.passkeys.store');
         Route::post('/security/mfa/totp/begin', [TotpController::class, 'begin']);

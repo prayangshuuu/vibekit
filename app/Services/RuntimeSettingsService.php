@@ -40,6 +40,14 @@ class RuntimeSettingsService
         // Provider secret
         'gemini_api_key' => ['type' => 'nullable_string', 'secret' => true, 'sensitive' => true, 'default_config' => 'services.gemini.api_key', 'default' => null],
 
+        // OAuth providers (Google & GitHub)
+        'oauth_google_enabled' => ['type' => 'bool', 'secret' => false, 'sensitive' => true, 'default_config' => null, 'default' => false],
+        'oauth_google_client_id' => ['type' => 'nullable_string', 'secret' => false, 'sensitive' => true, 'default_config' => 'services.google.client_id', 'default' => null],
+        'oauth_google_client_secret' => ['type' => 'nullable_string', 'secret' => true, 'sensitive' => true, 'default_config' => 'services.google.client_secret', 'default' => null],
+        'oauth_github_enabled' => ['type' => 'bool', 'secret' => false, 'sensitive' => true, 'default_config' => null, 'default' => false],
+        'oauth_github_client_id' => ['type' => 'nullable_string', 'secret' => false, 'sensitive' => true, 'default_config' => 'services.github.client_id', 'default' => null],
+        'oauth_github_client_secret' => ['type' => 'nullable_string', 'secret' => true, 'sensitive' => true, 'default_config' => 'services.github.client_secret', 'default' => null],
+
         // Announcement
         'announcement_message' => ['type' => 'nullable_string', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => null],
         'announcement_level' => ['type' => 'enum:info,warning', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => 'info'],
@@ -390,6 +398,19 @@ class RuntimeSettingsService
                 throw ValidationException::withMessages([
                     'flag_ai_enabled' => ['AI features require a configured Gemini API key before enabling.'],
                 ]);
+            }
+        }
+
+        foreach (['google', 'github'] as $provider) {
+            if ($key === "oauth_{$provider}_enabled" && $normalized === true) {
+                $clientId = $this->get("oauth_{$provider}_client_id");
+                $clientSecret = $this->get("oauth_{$provider}_client_secret");
+
+                if (! is_string($clientId) || $clientId === '' || ! is_string($clientSecret) || $clientSecret === '') {
+                    throw ValidationException::withMessages([
+                        $key => [ucfirst($provider).' OAuth requires both client ID and client secret before enabling.'],
+                    ]);
+                }
             }
         }
     }
