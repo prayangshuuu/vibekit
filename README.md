@@ -7,6 +7,7 @@ Production-ready Laravel 12 boilerplate with account security, administration, a
 **Quick start** · With Docker Compose installed, run `./bin/setup` from the repository root. It boots the `web`, `worker`, `scheduler`, `db` (`pgvector/pgvector:pg17`), `redis`, and loopback `mailpit` services, installs dependencies, runs migrations and idempotent seeders, and prints the local URLs:
 
 - App: `http://127.0.0.1:8000`
+- Admin panel: `http://127.0.0.1:8000/admin` (bootstrap initial admin via `php artisan vibekit:provision-admin`; panel access locks until TOTP enrollment)
 - Mail inbox (Mailpit): `http://127.0.0.1:8025`
 - API docs (OpenAPI 3.1): `http://127.0.0.1:8000/docs/api` (`v1.json` at `/docs/api/v1.json`)
 - Local CI suite: `./bin/ci` (includes `php artisan openapi:validate`)

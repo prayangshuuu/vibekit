@@ -2,16 +2,20 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -37,6 +41,8 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     public static function normalizeEmail(string $email): string
@@ -60,7 +66,30 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin' && $this->isActive();
+        return $this->role === UserRole::Admin->value && $this->isActive();
+    }
+
+    public function hasEnrolledTotp(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * Filament panel access requires active admin, verified email, and enrolled TOTP (Prompt 7).
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->isAdmin()
+            && $this->hasVerifiedEmail()
+            && $this->hasEnrolledTotp();
+    }
+
+    /**
+     * @return HasOne<UserPlan, $this>
+     */
+    public function userPlan(): HasOne
+    {
+        return $this->hasOne(UserPlan::class);
     }
 
     public function sendPasswordResetNotification($token): void
@@ -91,6 +120,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
             'suspended_until' => 'datetime',
             'reset_required_at' => 'datetime',
             'deleted_at' => 'datetime',

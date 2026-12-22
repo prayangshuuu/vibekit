@@ -34,9 +34,9 @@
                 <p class="mt-2 text-gray-500 dark:text-gray-400 text-sm leading-relaxed">
                     HTTP request received.
 
-                    <?php if(defined('LARAVEL_START')): ?>
+                    <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if(defined('LARAVEL_START')): ?>
                         Response rendered in <?php echo e(round((microtime(true) - LARAVEL_START) * 1000)); ?>ms.
-                    <?php endif; ?>
+                    <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
                 </p>
             </div>
         </div>
