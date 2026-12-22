@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Upload;
+use App\Models\User;
+use App\Support\Api\ApiException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class UploadService
+{
+    private const MAX_IMAGE_DIMENSION = 4096;
+
+    /**
+     * @var array<string, array{max_bytes: int, mimes: list<string>, admin_only: bool}>
+     */
+    public const PURPOSES = [
+        'avatar' => [
+            'max_bytes' => 5 * 1024 * 1024,
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp'],
+            'admin_only' => false,
+        ],
+        'ticket' => [
+            'max_bytes' => 10 * 1024 * 1024,
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'text/plain'],
+            'admin_only' => false,
+        ],
+        'branding_light' => [
+            'max_bytes' => 5 * 1024 * 1024,
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp'],
+            'admin_only' => true,
+        ],
+        'branding_dark' => [
+            'max_bytes' => 5 * 1024 * 1024,
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp'],
+            'admin_only' => true,
+        ],
+        'branding_favicon' => [
+            'max_bytes' => 2 * 1024 * 1024,
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp'],
+            'admin_only' => true,
+        ],
+    ];
+
+    public function store(User $owner, string $purpose, UploadedFile $file): Upload
+    {
+        if (! array_key_exists($purpose, self::PURPOSES)) {
+            throw ValidationException::withMessages(['purpose' => ['Invalid upload purpose.']]);
+        }
+
+        $spec = self::PURPOSES[$purpose];
+        if ($spec['admin_only'] && ! $owner->isAdmin()) {
+            throw new ApiException(403, 'forbidden', 'Admin role is required for this upload purpose.');
+        }
+
+        $rawBytes = $file->get();
+        if ($rawBytes === false) {
+            throw ValidationException::withMessages(['file' => ['Unable to read uploaded file.']]);
+        }
+
+        $size = strlen($rawBytes);
+        if ($size === 0 || $size > $spec['max_bytes']) {
+            throw new ApiException(413, 'payload_too_large', 'Uploaded file exceeds the maximum allowed size.');
+        }
+
+        $detectedMime = $this->detectMime($rawBytes);
+        if (! in_array($detectedMime, $spec['mimes'], true)) {
+            throw new ApiException(415, 'unsupported_media_type', 'Unsupported or forged file media type.');
+        }
+
+        if ($this->isImageMime($detectedMime)) {
+            [$rawBytes, $detectedMime] = $this->normalizeImage($rawBytes, $detectedMime, $purpose === 'branding_favicon');
+        }
+
+        $disk = 'local';
+        $objectKey = 'uploads/'.date('Y/m').'/'.(string) Str::ulid();
+        Storage::disk($disk)->put($objectKey, $rawBytes);
+
+        // In production, quarantine as pending until scanner completes; in local/testing, mark ready.
+        $isProduction = app()->isProduction();
+
+        return Upload::query()->create([
+            'owner_id' => $owner->id,
+            'purpose' => $purpose,
+            'disk' => $disk,
+            'object_key' => $objectKey,
+            'file_name' => $this->sanitizeFilename($file->getClientOriginalName()),
+            'detected_mime' => $detectedMime,
+            'byte_size' => strlen($rawBytes),
+            'sha256' => hash('sha256', $rawBytes),
+            'status' => $isProduction ? 'pending' : 'ready',
+            'expires_at' => now()->addHours(24),
+            'scan_completed_at' => $isProduction ? null : now(),
+        ]);
+    }
+
+    public function signedDownloadUrl(Upload $upload, int $minutes = 15): string
+    {
+        return URL::temporarySignedRoute(
+            'uploads.download',
+            now()->addMinutes($minutes),
+            ['upload' => $upload->id],
+        );
+    }
+
+    public function cleanupExpired(): int
+    {
+        $expired = Upload::query()
+            ->where('status', 'pending')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<', now())
+            ->get();
+
+        $count = 0;
+        foreach ($expired as $upload) {
+            $upload->forceFill(['status' => 'deleting'])->save();
+            Storage::disk($upload->disk)->delete($upload->object_key);
+            $upload->delete();
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private function detectMime(string $bytes): string
+    {
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->buffer($bytes);
+
+        return is_string($mime) ? $mime : 'application/octet-stream';
+    }
+
+    private function isImageMime(string $mime): bool
+    {
+        return in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true);
+    }
+
+    /**
+     * Decode and re-encode image to strip metadata, enforce pixel bounds, and normalize favicon to PNG.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function normalizeImage(string $bytes, string $mime, bool $forcePng): array
+    {
+        $info = @getimagesizefromstring($bytes);
+        if (! is_array($info) || $info[0] < 1 || $info[1] < 1) {
+            throw new ApiException(415, 'unsupported_media_type', 'Invalid image payload.');
+        }
+
+        if ($info[0] > self::MAX_IMAGE_DIMENSION || $info[1] > self::MAX_IMAGE_DIMENSION) {
+            throw ValidationException::withMessages(['file' => ['Image dimensions exceed maximum allowed pixels.']]);
+        }
+
+        $image = @imagecreatefromstring($bytes);
+        if ($image === false) {
+            throw new ApiException(415, 'unsupported_media_type', 'Corrupted image payload.');
+        }
+
+        ob_start();
+        if ($forcePng || $mime === 'image/png') {
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+            imagepng($image);
+            $targetMime = 'image/png';
+        } elseif ($mime === 'image/webp') {
+            imagewebp($image, null, 85);
+            $targetMime = 'image/webp';
+        } else {
+            imagejpeg($image, null, 85);
+            $targetMime = 'image/jpeg';
+        }
+        $encoded = (string) ob_get_clean();
+        imagedestroy($image);
+
+        return [$encoded, $targetMime];
+    }
+
+    private function sanitizeFilename(string $name): string
+    {
+        $base = basename(str_replace('\\', '/', $name));
+        $clean = preg_replace('/[^\w.\- ]+/', '_', $base) ?? 'file';
+
+        return Str::limit(trim($clean) ?: 'file', 180, '');
+    }
+}

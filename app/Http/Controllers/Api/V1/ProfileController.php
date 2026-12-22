@@ -4,38 +4,74 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Fortify\PasswordValidationRules;
 use App\Http\Controllers\Controller;
+use App\Models\Upload;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\EmailChangeService;
+use App\Services\UploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
     use PasswordValidationRules;
 
     /**
-     * Update the authenticated user's profile name.
+     * Update the authenticated user's profile name and/or avatar upload.
      */
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, UploadService $uploads): JsonResponse
     {
-        $allowed = ['name'];
+        $allowed = ['name', 'avatar_upload_id'];
         $unknown = array_diff(array_keys($request->all()), $allowed);
         if ($unknown !== []) {
             $request->validate(['name' => ['prohibited']]);
         }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'avatar_upload_id' => ['sometimes', 'nullable', 'integer'],
         ]);
 
         /** @var User $user */
         $user = $request->user();
-        $user->forceFill(['name' => trim((string) $validated['name'])])->save();
+        $updates = [];
+
+        if (array_key_exists('name', $validated)) {
+            $updates['name'] = trim((string) $validated['name']);
+        }
+
+        if (array_key_exists('avatar_upload_id', $validated)) {
+            $avatarUploadId = $validated['avatar_upload_id'];
+            if ($avatarUploadId === null) {
+                $updates['avatar_upload_id'] = null;
+            } else {
+                $upload = Upload::query()->find((int) $avatarUploadId);
+                if ($upload === null || $upload->owner_id !== $user->id || $upload->purpose !== 'avatar' || $upload->status !== 'ready') {
+                    throw ValidationException::withMessages([
+                        'avatar_upload_id' => ['Avatar upload must be a ready avatar upload owned by you.'],
+                    ]);
+                }
+                $updates['avatar_upload_id'] = $upload->id;
+            }
+        }
+
+        if ($updates !== []) {
+            $user->forceFill($updates)->save();
+            $user->refresh();
+        }
+
+        $avatarUrl = null;
+        if ($user->avatar_upload_id !== null) {
+            $avatarUpload = Upload::query()->find($user->avatar_upload_id);
+            if ($avatarUpload !== null && $avatarUpload->status === 'ready') {
+                $avatarUrl = $uploads->signedDownloadUrl($avatarUpload);
+            }
+        }
 
         return response()->json([
             'data' => [
@@ -45,7 +81,7 @@ class ProfileController extends Controller
                 'email_verified_at' => $user->email_verified_at !== null
                     ? Carbon::parse($user->email_verified_at)->toIso8601String()
                     : null,
-                'avatar_url' => null,
+                'avatar_url' => $avatarUrl,
                 'role' => $user->role,
                 'legal_current' => true,
             ],

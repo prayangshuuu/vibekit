@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DemoInboxController;
+use App\Http\Controllers\UploadDownloadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RequireSudo;
@@ -37,6 +38,13 @@ Route::middleware('guest')->group(function (): void {
 Route::get('/oauth/{provider}/callback', [OAuthController::class, 'callback'])->name('oauth.callback');
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
+Route::get('/branding/asset/{kind}', [UploadDownloadController::class, 'brandingAsset'])->name('branding.asset');
+
+Route::middleware(['auth', EnsureCurrentAuthRevision::class])->group(function (): void {
+    Route::get('/uploads/{upload}/download', [UploadDownloadController::class, 'download'])
+        ->middleware('signed')
+        ->name('uploads.download');
+});
 
 Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');

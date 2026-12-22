@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PasskeyController as ApiPasskeyController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SessionController;
+use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\RejectAmbiguousAuthentication;
 use App\Http\Middleware\RequireFirstPartySession;
@@ -29,6 +30,8 @@ Route::prefix('v1')
                 Route::get('/me/sign-ins', [SessionController::class, 'signIns'])->name('api.v1.me.sign-ins');
                 Route::get('/me/sessions', [SessionController::class, 'sessions'])->name('api.v1.me.sessions.index');
                 Route::get('/me/passkeys', [ApiPasskeyController::class, 'index'])->name('api.v1.me.passkeys.index');
+                Route::post('/uploads', [UploadController::class, 'store'])->name('api.v1.uploads.store');
+                Route::get('/uploads/{upload}', [UploadController::class, 'show'])->name('api.v1.uploads.show');
 
                 Route::middleware(RequireSudo::class)->group(function (): void {
                     Route::post('/me/email-change', [ProfileController::class, 'startEmailChange'])->name('api.v1.me.email-change');

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppSetting;
+use App\Models\Upload;
 use App\Models\User;
 use App\Support\Api\ApiException;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -57,6 +58,9 @@ class RuntimeSettingsService
         'branding_tagline' => ['type' => 'string', 'secret' => false, 'sensitive' => false, 'default_config' => 'vibekit.branding.tagline', 'default' => 'Production-ready Laravel 12 starter'],
         'branding_primary_color' => ['type' => 'color', 'secret' => false, 'sensitive' => false, 'default_config' => 'vibekit.branding.theme.primary_color', 'default' => '#18181b'],
         'branding_accent_color' => ['type' => 'color', 'secret' => false, 'sensitive' => false, 'default_config' => 'vibekit.branding.theme.accent_color', 'default' => '#2563eb'],
+        'branding_light_upload_id' => ['type' => 'nullable_int', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => null],
+        'branding_dark_upload_id' => ['type' => 'nullable_int', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => null],
+        'branding_favicon_upload_id' => ['type' => 'nullable_int', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => null],
     ];
 
     private ?int $loadedRevision = null;
@@ -358,6 +362,17 @@ class RuntimeSettingsService
             return trim(strip_tags($value));
         }
 
+        if ($type === 'nullable_int') {
+            if ($value === null || $value === '') {
+                return null;
+            }
+            if (! is_int($value) && (! is_string($value) || ! ctype_digit($value))) {
+                throw ValidationException::withMessages([$key => ["{$key} must be an integer."]]);
+            }
+
+            return (int) $value;
+        }
+
         if ($type === 'color') {
             if (! is_string($value) || preg_match('/^#[0-9A-Fa-f]{6}$/', $value) !== 1) {
                 throw ValidationException::withMessages([$key => ["{$key} must be a 6-digit hex color."]]);
@@ -411,6 +426,19 @@ class RuntimeSettingsService
                         $key => [ucfirst($provider).' OAuth requires both client ID and client secret before enabling.'],
                     ]);
                 }
+            }
+        }
+        $brandingUploadMap = [
+            'branding_light_upload_id' => 'branding_light',
+            'branding_dark_upload_id' => 'branding_dark',
+            'branding_favicon_upload_id' => 'branding_favicon',
+        ];
+        if (array_key_exists($key, $brandingUploadMap) && is_int($normalized)) {
+            $upload = Upload::query()->find($normalized);
+            if ($upload === null || $upload->purpose !== $brandingUploadMap[$key] || $upload->status !== 'ready') {
+                throw ValidationException::withMessages([
+                    $key => ["{$key} must reference a ready {$brandingUploadMap[$key]} upload."],
+                ]);
             }
         }
     }

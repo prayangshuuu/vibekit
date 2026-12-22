@@ -18,6 +18,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property string|null $password
+ * @property int|null $avatar_upload_id
  */
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
@@ -163,6 +164,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'reset_required_at' => 'datetime',
             'deleted_at' => 'datetime',
             'auth_revision' => 'integer',
+            'avatar_upload_id' => 'integer',
             'password' => 'hashed',
         ];
     }
