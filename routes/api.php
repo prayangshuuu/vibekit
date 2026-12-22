@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Api\V1\AdminTicketController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\BrandingController;
+use App\Http\Controllers\Api\V1\FaqController;
 use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
@@ -30,6 +31,8 @@ Route::prefix('v1')
     ->group(function (): void {
         Route::get('/branding', [BrandingController::class, 'show'])->name('api.v1.branding');
         Route::get('/legal', [LegalController::class, 'index'])->name('api.v1.legal.index');
+        Route::get('/faq/categories', [FaqController::class, 'categories'])->name('api.v1.faq.categories');
+        Route::get('/faq', [FaqController::class, 'index'])->name('api.v1.faq.index');
 
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::get('/me', [MeController::class, 'show'])->name('api.v1.me');

@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DemoInboxController;
+use App\Http\Controllers\FaqController as WebFaqController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\LegalController as WebLegalController;
 use App\Http\Controllers\UploadDownloadController;
@@ -42,6 +43,7 @@ Route::get('/oauth/{provider}/callback', [OAuthController::class, 'callback'])->
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
 Route::get('/branding/asset/{kind}', [UploadDownloadController::class, 'brandingAsset'])->name('branding.asset');
+Route::get('/faq', [WebFaqController::class, 'index'])->name('faq.index');
 Route::middleware(['auth', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/legal/accept', [WebLegalController::class, 'acceptForm'])->name('legal.accept');
     Route::post('/legal/accept', [WebLegalController::class, 'accept'])->name('legal.accept.store');
