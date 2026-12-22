@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+echo "==> vibekit local setup"
+
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    echo "Error: Docker and Docker Compose are required." >&2
+    exit 1
+fi
+
+if [ ! -f .env ]; then
+    echo "==> Creating .env from .env.example"
+    cp .env.example .env
+fi
+
+# Ensure APP_KEY is populated before starting services
+if ! grep -qE '^APP_KEY=base64:.+' .env; then
+    echo "==> Generating APP_KEY"
+    KEY="base64:$(openssl rand -base64 32)"
+    if grep -qE '^APP_KEY=' .env; then
+        sed -i.bak "s|^APP_KEY=.*|APP_KEY=${KEY}|" .env && rm -f .env.bak
+    else
+        echo "APP_KEY=${KEY}" >> .env
+    fi
+fi
+
+# Mail destination sanity check for local/demo mode
+MAIL_HOST_VAL="$(grep -E '^MAIL_HOST=' .env | cut -d'=' -f2- | tr -d '"' | tr -d "'")"
+if [ -n "$MAIL_HOST_VAL" ] && [ "$MAIL_HOST_VAL" != "127.0.0.1" ] && [ "$MAIL_HOST_VAL" != "localhost" ] && [ "$MAIL_HOST_VAL" != "mailpit" ]; then
+    echo "Error: Refusing local setup with non-loopback MAIL_HOST='$MAIL_HOST_VAL'." >&2
+    exit 1
+fi
+
+echo "==> Building and starting Docker Compose services"
+docker compose up -d --build db redis mailpit
+
+echo "==> Waiting for PostgreSQL and Redis healthchecks"
+for i in $(seq 1 30); do
+    if docker compose exec -T db pg_isready -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" >/dev/null 2>&1 \
+        && docker compose exec -T redis redis-cli ping >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
+echo "==> Installing Composer and NPM dependencies inside web container"
+docker compose run --rm --no-deps web bash -lc "
+    composer install --no-interaction --prefer-dist &&
+    npm ci &&
+    npm run build
+"
+
+echo "==> Starting web, worker, and scheduler services"
+docker compose up -d web worker scheduler
+
+echo "==> Running database migrations and idempotent seeders"
+docker compose exec -T web php artisan migrate --force
+docker compose exec -T web php artisan db:seed --force
+
+echo "==> Verifying pgvector extension and Redis connectivity"
+docker compose exec -T db psql -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" -tAc "SELECT extname FROM pg_extension WHERE extname = 'vector';" | grep -qx 'vector'
+docker compose exec -T redis redis-cli ping | grep -qx 'PONG'
+
+echo ""
+echo "vibekit is ready!"
+echo "  App URL:      http://127.0.0.1:8000"
+echo "  Mail inbox:   http://127.0.0.1:8025"
+echo "  API docs:     http://127.0.0.1:8000/api/docs (available after Prompt 2)"
+echo "  Local admin:  Admin provisioning command will be available after Prompt 4."

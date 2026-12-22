@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+echo "==> [1/8] Composer validate"
+composer validate --strict
+
+echo "==> [2/8] PHP Pint (check)"
+./vendor/bin/pint --test
+
+echo "==> [3/8] Larastan / PHPStan"
+./vendor/bin/phpstan analyse --memory-limit=512M
+
+echo "==> [4/8] ESLint"
+npm run lint:check
+
+echo "==> [5/8] Prettier (check)"
+npm run format:check
+
+echo "==> [6/8] TypeScript type check"
+npm run types
+
+echo "==> [7/8] Vite production build"
+npm run build
+
+echo "==> [8/8] PHPUnit tests"
+php artisan test
+
+echo "==> All CI checks passed!"

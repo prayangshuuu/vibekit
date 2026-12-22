@@ -1,10 +1,14 @@
 # vibekit
 
-Production-ready Laravel boilerplate for fast vibecoding, with account security, administration, a versioned API, and optional Gemini integration. The repository is in the planning phase.
+Production-ready Laravel 12 boilerplate with account security, administration, a versioned API, and optional Gemini integration.
 
-**Stack** · Laravel 12, PostgreSQL with pgvector, Inertia.js, React, TypeScript, Tailwind CSS, shadcn/ui, Filament, Sanctum, and OpenAPI.
+**Stack** · PHP 8.4, Laravel 12, PostgreSQL 17 (pgvector), Redis, Inertia.js, React 19, TypeScript, Tailwind CSS, shadcn/ui, Filament, Sanctum, and OpenAPI.
 
-**Quick start after implementation** · With Docker Compose installed, run `./bin/setup` from the repository root. The script will print the app, mail inbox, and API documentation URLs and explain how to create a local admin.
+**Quick start** · With Docker Compose installed, run `./bin/setup` from the repository root. It boots the `web`, `worker`, `scheduler`, `db` (`pgvector/pgvector:pg17`), `redis`, and loopback `mailpit` services, installs dependencies, runs migrations and idempotent seeders, and prints the local URLs:
+
+- App: `http://127.0.0.1:8000`
+- Mail inbox (Mailpit): `http://127.0.0.1:8025`
+- Local CI suite: `./bin/ci`
 
 ## Documentation
 
