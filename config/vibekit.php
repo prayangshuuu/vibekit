@@ -16,6 +16,7 @@ return [
     ],
 
     'otp_verifier_key' => env('OTP_VERIFIER_KEY'),
+    'demo_mode' => (bool) env('DEMO_MODE', false),
 
     'api' => [
         'default_per_page' => 50,

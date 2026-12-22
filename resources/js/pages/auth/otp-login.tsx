@@ -1,0 +1,87 @@
+import InputError from '@/components/input-error';
+import TextLink from '@/components/text-link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import AuthLayout from '@/layouts/auth-layout';
+import { Head, useForm } from '@inertiajs/react';
+import { FormEventHandler } from 'react';
+
+interface OtpLoginProps {
+    challengeId?: string | null;
+    status?: string | null;
+}
+
+export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
+    const issueForm = useForm({
+        email: '',
+    });
+
+    const verifyForm = useForm({
+        challenge_id: challengeId ?? '',
+        code: '',
+    });
+
+    const submitIssue: FormEventHandler = (e) => {
+        e.preventDefault();
+        issueForm.post('/login/otp');
+    };
+
+    const submitVerify: FormEventHandler = (e) => {
+        e.preventDefault();
+        verifyForm.post('/login/otp/verify');
+    };
+
+    return (
+        <AuthLayout title="Sign in with email code" description="Enter your verified email to receive a 6-digit code.">
+            <Head title="Email code sign in" />
+
+            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
+
+            <form onSubmit={submitIssue} className="space-y-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="otp-email">Email address</Label>
+                    <Input
+                        id="otp-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={issueForm.data.email}
+                        onChange={(e) => issueForm.setData('email', e.target.value)}
+                        placeholder="email@example.com"
+                    />
+                    <InputError message={issueForm.errors.email} />
+                </div>
+                <Button type="submit" className="w-full" disabled={issueForm.processing}>
+                    Send sign-in code
+                </Button>
+            </form>
+
+            {challengeId && (
+                <form onSubmit={submitVerify} className="border-border mt-6 space-y-4 border-t pt-6">
+                    <div className="grid gap-2">
+                        <Label htmlFor="otp-code">6-digit code</Label>
+                        <Input
+                            id="otp-code"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            required
+                            value={verifyForm.data.code}
+                            onChange={(e) => verifyForm.setData('code', e.target.value)}
+                            placeholder="123456"
+                        />
+                        <InputError message={verifyForm.errors.code} />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={verifyForm.processing}>
+                        Verify and sign in
+                    </Button>
+                </form>
+            )}
+
+            <div className="text-muted-foreground mt-4 text-center text-sm">
+                <TextLink href="/login">Back to password sign in</TextLink>
+            </div>
+        </AuthLayout>
+    );
+}

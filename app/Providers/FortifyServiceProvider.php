@@ -8,7 +8,10 @@ use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Http\Responses\ParityPasswordResetLinkResponse;
 use App\Models\User;
+use App\Services\LoginLockoutService;
 use App\Services\SessionMetadataService;
+use App\Services\SignInEventService;
+use App\Services\TurnstileService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -72,20 +75,32 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::authenticateUsing(function (Request $request): ?User {
+            app(TurnstileService::class)->verifyIfEnabled($request, 'login');
+
             $normalizedEmail = User::normalizeEmail((string) $request->input('email', ''));
+            $lockout = app(LoginLockoutService::class);
+            $signInEvents = app(SignInEventService::class);
+
+            $lockout->ensureNotLocked($request, $normalizedEmail);
+
             $user = User::query()->where('email_normalized', $normalizedEmail)->first();
 
-            if (! $user instanceof User || $user->password === '') {
-                return null;
-            }
+            if (! $user instanceof User || $user->password === '' || ! $user->isActive()) {
+                $locked = $lockout->recordFailure($request, $normalizedEmail);
+                $signInEvents->record($request, $user, 'password', $locked ? 'locked' : 'failed', 'invalid_credentials');
 
-            if (! $user->isActive()) {
                 return null;
             }
 
             if (! Hash::check((string) $request->input('password', ''), $user->password)) {
+                $locked = $lockout->recordFailure($request, $normalizedEmail);
+                $signInEvents->record($request, $user, 'password', $locked ? 'locked' : 'failed', 'invalid_credentials');
+
                 return null;
             }
+
+            $lockout->clear($request, $normalizedEmail);
+            $signInEvents->record($request, $user, 'password', 'succeeded');
 
             return $user;
         });
