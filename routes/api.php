@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\UserRole;
+use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\BrandingController;
 use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
+use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RejectAmbiguousAuthentication;
 use App\Http\Middleware\RequireFirstPartySession;
 use App\Http\Middleware\RequireSudo;
@@ -47,6 +50,17 @@ Route::prefix('v1')
                         Route::patch('/me/passkeys/{passkeyId}', [ApiPasskeyController::class, 'update'])->name('api.v1.me.passkeys.update');
                         Route::delete('/me/passkeys/{passkeyId}', [ApiPasskeyController::class, 'destroy'])->name('api.v1.me.passkeys.destroy');
                     });
+
+                    Route::prefix('admin')
+                        ->middleware(EnsureRole::class.':'.UserRole::Admin->value)
+                        ->group(function (): void {
+                            Route::get('/users', [AdminUserController::class, 'index'])->name('api.v1.admin.users.index');
+                            Route::get('/audit-events', [AdminUserController::class, 'auditEvents'])->name('api.v1.admin.audit-events.index');
+
+                            Route::middleware(RequireSudo::class)->group(function (): void {
+                                Route::post('/users/{user}/actions', [AdminUserController::class, 'action'])->name('api.v1.admin.users.actions');
+                            });
+                        });
                 });
             });
         });

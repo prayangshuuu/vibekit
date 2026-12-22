@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ImpersonationSession;
 use App\Services\BrandingService;
+use App\Services\ImpersonationService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -15,7 +17,10 @@ class HandleInertiaRequests extends Middleware
      */
     protected $rootView = 'app';
 
-    public function __construct(private readonly BrandingService $branding) {}
+    public function __construct(
+        private readonly BrandingService $branding,
+        private readonly ImpersonationService $impersonation,
+    ) {}
 
     /**
      * Determines the current asset version.
@@ -32,13 +37,27 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $impersonationSession = $this->impersonation->activeForRequest($request);
+        $effectiveUser = $impersonationSession instanceof ImpersonationSession
+            ? $impersonationSession->targetUser
+            : $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'branding' => $this->branding->publicBranding(),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $effectiveUser,
+                'real_user_id' => $request->user()?->getKey(),
             ],
+            'impersonation' => $impersonationSession instanceof ImpersonationSession
+                ? [
+                    'active' => true,
+                    'target_name' => $impersonationSession->targetUser?->name,
+                    'target_email' => $impersonationSession->targetUser?->email,
+                    'expires_at' => $impersonationSession->expires_at->toIso8601String(),
+                ]
+                : null,
             'flash' => [
                 'success' => fn (): mixed => $request->session()->get('success'),
                 'error' => fn (): mixed => $request->session()->get('error'),

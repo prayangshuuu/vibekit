@@ -1,3 +1,4 @@
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useState } from 'react';
 
@@ -18,12 +19,20 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
     };
 
     if (variant === 'header') {
-        return <div className="flex min-h-screen w-full flex-col">{children}</div>;
+        return (
+            <div className="flex min-h-screen w-full flex-col">
+                <ImpersonationBanner />
+                {children}
+            </div>
+        );
     }
 
     return (
         <SidebarProvider defaultOpen={isOpen} open={isOpen} onOpenChange={handleSidebarChange}>
-            {children}
+            <div className="flex min-h-screen w-full flex-col">
+                <ImpersonationBanner />
+                <div className="flex flex-1">{children}</div>
+            </div>
         </SidebarProvider>
     );
 }

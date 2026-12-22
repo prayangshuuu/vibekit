@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DemoInboxController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\LegalController as WebLegalController;
 use App\Http\Controllers\UploadDownloadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
@@ -61,6 +62,9 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
     Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
 
     Route::middleware(RequireSudo::class)->group(function (): void {
+        Route::post('/admin/users/{user}/impersonate', [ImpersonationController::class, 'start'])
+            ->middleware(EnsureRole::class.':'.UserRole::Admin->value)
+            ->name('admin.users.impersonate');
         Route::get('/oauth/{provider}/link', [OAuthController::class, 'linkRedirect'])->name('oauth.link');
         Route::delete('/oauth/{provider}', [OAuthController::class, 'unlink'])->name('oauth.unlink');
         Route::post('/security/passkeys/options', [PasskeyController::class, 'registrationOptions'])->name('security.passkeys.options');
@@ -70,6 +74,8 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
         Route::post('/security/mfa/totp/recovery-codes', [TotpController::class, 'rotateRecovery']);
         Route::delete('/security/mfa/totp', [TotpController::class, 'disable']);
     });
+
+    Route::post('/impersonation/exit', [ImpersonationController::class, 'exit'])->name('impersonation.exit');
 
     Route::middleware([EnsureRole::class.':'.UserRole::User->value, EnsureLegalAccepted::class])->group(function (): void {
         Route::get('/dashboard', function () {

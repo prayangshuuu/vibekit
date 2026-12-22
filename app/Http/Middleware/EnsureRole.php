@@ -12,7 +12,8 @@ class EnsureRole
 {
     public function handle(Request $request, Closure $next, string $role): Response
     {
-        $user = $request->user();
+        $effectiveUser = $request->attributes->get('impersonation.effective_actor');
+        $user = $effectiveUser instanceof User ? $effectiveUser : $request->user();
 
         if (! $user instanceof User || ! $user->isActive() || $user->role !== $role) {
             if ($request->is('api/*') || $request->expectsJson()) {

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AttachRequestId;
 use App\Http\Middleware\CheckMaintenanceMode;
+use App\Http\Middleware\EnforceImpersonationGuards;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ValidateJsonBody;
 use App\Support\Api\ApiError;
@@ -37,8 +38,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         $middleware->web(append: [
+            EnforceImpersonationGuards::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
+        $middleware->api(append: [
+            EnforceImpersonationGuards::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
