@@ -8,6 +8,7 @@ use App\Models\Upload;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\EmailChangeService;
+use App\Services\LegalService;
 use App\Services\UploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class ProfileController extends Controller
     /**
      * Update the authenticated user's profile name and/or avatar upload.
      */
-    public function update(Request $request, UploadService $uploads): JsonResponse
+    public function update(Request $request, UploadService $uploads, LegalService $legal): JsonResponse
     {
         $allowed = ['name', 'avatar_upload_id'];
         $unknown = array_diff(array_keys($request->all()), $allowed);
@@ -83,7 +84,7 @@ class ProfileController extends Controller
                     : null,
                 'avatar_url' => $avatarUrl,
                 'role' => $user->role,
-                'legal_current' => true,
+                'legal_current' => $legal->hasAcceptedCurrent($user),
             ],
         ]);
     }

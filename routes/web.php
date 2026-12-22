@@ -8,8 +8,10 @@ use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DemoInboxController;
+use App\Http\Controllers\LegalController as WebLegalController;
 use App\Http\Controllers\UploadDownloadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
+use App\Http\Middleware\EnsureLegalAccepted;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RequireSudo;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
@@ -39,12 +41,16 @@ Route::get('/oauth/{provider}/callback', [OAuthController::class, 'callback'])->
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
 Route::get('/branding/asset/{kind}', [UploadDownloadController::class, 'brandingAsset'])->name('branding.asset');
-
 Route::middleware(['auth', EnsureCurrentAuthRevision::class])->group(function (): void {
+    Route::get('/legal/accept', [WebLegalController::class, 'acceptForm'])->name('legal.accept');
+    Route::post('/legal/accept', [WebLegalController::class, 'accept'])->name('legal.accept.store');
+
     Route::get('/uploads/{upload}/download', [UploadDownloadController::class, 'download'])
         ->middleware('signed')
         ->name('uploads.download');
 });
+
+Route::get('/legal/{slug}', [WebLegalController::class, 'show'])->where('slug', '[a-z0-9\-]+')->name('legal.show');
 
 Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');
@@ -65,7 +71,7 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
         Route::delete('/security/mfa/totp', [TotpController::class, 'disable']);
     });
 
-    Route::middleware(EnsureRole::class.':'.UserRole::User->value)->group(function (): void {
+    Route::middleware([EnsureRole::class.':'.UserRole::User->value, EnsureLegalAccepted::class])->group(function (): void {
         Route::get('/dashboard', function () {
             return Inertia::render('dashboard');
         })->name('dashboard');
