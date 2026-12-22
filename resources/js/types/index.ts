@@ -4,6 +4,30 @@ export interface Auth {
     user: User;
 }
 
+export interface Branding {
+    name: string;
+    tagline: string;
+    theme: {
+        primary_color: string;
+        accent_color: string;
+    };
+    logos: {
+        light_url: string;
+        dark_url: string;
+    };
+    favicon_url: string;
+    announcement: {
+        message: string;
+        level?: 'info' | 'warning';
+    } | null;
+}
+
+export interface FlashMessages {
+    success?: string | null;
+    error?: string | null;
+    info?: string | null;
+}
+
 export interface BreadcrumbItem {
     title: string;
     href: string;
@@ -23,8 +47,10 @@ export interface NavItem {
 
 export interface SharedData {
     name: string;
-    quote: { message: string; author: string };
+    quote?: { message: string; author: string };
+    branding: Branding;
     auth: Auth;
+    flash?: FlashMessages;
     [key: string]: unknown;
 }
 
@@ -36,5 +62,5 @@ export interface User {
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;
-    [key: string]: unknown; // This allows for additional properties...
+    [key: string]: unknown;
 }

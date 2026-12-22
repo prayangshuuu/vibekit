@@ -1,21 +1,21 @@
-import { Head } from '@inertiajs/react';
+import PublicShellLayout from '@/layouts/public-shell-layout';
+import { SharedData } from '@/types';
+import { Head, usePage } from '@inertiajs/react';
 
 export default function Welcome() {
+    const { branding } = usePage<SharedData>().props;
+
     return (
-        <>
-            <Head title="vibekit" />
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:p-8 dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
-                <main className="w-full max-w-2xl rounded-lg border border-[#e3e3e0] bg-white p-8 shadow-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-                    <p className="text-xs font-medium tracking-wider text-[#706f6c] uppercase dark:text-[#A1A09A]">
-                        Laravel 12 · PostgreSQL 17 · pgvector · Redis
-                    </p>
-                    <h1 className="mt-2 text-2xl font-semibold tracking-tight">vibekit</h1>
-                    <p className="mt-3 text-sm leading-relaxed text-[#706f6c] dark:text-[#A1A09A]">
-                        Development baseline is active. Identity flows, admin panel, and v1 API endpoints are staged across upcoming milestones and
-                        remain disabled until verified.
-                    </p>
-                </main>
-            </div>
-        </>
+        <PublicShellLayout>
+            <Head title={branding?.name ?? 'vibekit'} />
+            <section className="border-border bg-card mx-auto max-w-2xl rounded-lg border p-8 shadow-sm">
+                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">Laravel 12 · PostgreSQL 17 · pgvector · Redis</p>
+                <h1 className="mt-2 text-2xl font-semibold tracking-tight">{branding?.name ?? 'vibekit'}</h1>
+                <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
+                    {branding?.tagline ?? 'Production-ready Laravel 12 starter.'} Shared shell, theme persistence, command palette (⌘K / Ctrl+K), and
+                    v1 OpenAPI baseline are active.
+                </p>
+            </section>
+        </PublicShellLayout>
     );
 }

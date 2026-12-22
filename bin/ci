@@ -22,10 +22,13 @@ npm run format:check
 echo "==> [6/8] TypeScript type check"
 npm run types
 
-echo "==> [7/8] Vite production build"
+echo "==> [7/9] Vite production build"
 npm run build
 
-echo "==> [8/8] PHPUnit tests"
+echo "==> [8/9] OpenAPI 3.1 contract validation"
+php artisan openapi:validate
+
+echo "==> [9/9] PHPUnit tests"
 php artisan test
 
 echo "==> All CI checks passed!"

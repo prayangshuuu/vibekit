@@ -48,3 +48,8 @@ vibecoding-notes/
 /coverage/
 .DS_Store
 /.idea/
+/storage/logs/*.log
+/storage/framework/views/*.php
+/storage/framework/cache/*
+/storage/app/openapi/
+/bootstrap/cache/*.php

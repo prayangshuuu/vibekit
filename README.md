@@ -8,7 +8,8 @@ Production-ready Laravel 12 boilerplate with account security, administration, a
 
 - App: `http://127.0.0.1:8000`
 - Mail inbox (Mailpit): `http://127.0.0.1:8025`
-- Local CI suite: `./bin/ci`
+- API docs (OpenAPI 3.1): `http://127.0.0.1:8000/docs/api` (`v1.json` at `/docs/api/v1.json`)
+- Local CI suite: `./bin/ci` (includes `php artisan openapi:validate`)
 
 ## Documentation
 
