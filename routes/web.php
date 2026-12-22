@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\EmailOtpController;
+use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\SudoController;
 use App\Http\Controllers\Auth\TotpController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
@@ -25,6 +26,9 @@ Route::middleware('guest')->group(function (): void {
 
     Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.login');
     Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store']);
+
+    Route::post('/login/passkey/options', [PasskeyController::class, 'authenticationOptions'])->name('login.passkey.options');
+    Route::post('/login/passkey/verify', [PasskeyController::class, 'authenticate'])->name('login.passkey.verify');
 });
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
@@ -32,10 +36,14 @@ Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inb
 Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');
     Route::post('/sudo', [SudoController::class, 'store']);
+    Route::post('/sudo/passkey/options', [PasskeyController::class, 'authenticationOptions'])->name('sudo.passkey.options');
+    Route::post('/sudo/passkey/verify', [PasskeyController::class, 'sudoVerify'])->name('sudo.passkey.verify');
 
     Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
 
     Route::middleware(RequireSudo::class)->group(function (): void {
+        Route::post('/security/passkeys/options', [PasskeyController::class, 'registrationOptions'])->name('security.passkeys.options');
+        Route::post('/security/passkeys', [PasskeyController::class, 'register'])->name('security.passkeys.store');
         Route::post('/security/mfa/totp/begin', [TotpController::class, 'begin']);
         Route::post('/security/mfa/totp/confirm', [TotpController::class, 'confirm']);
         Route::post('/security/mfa/totp/recovery-codes', [TotpController::class, 'rotateRecovery']);

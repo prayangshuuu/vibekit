@@ -18,6 +18,15 @@ return [
     'otp_verifier_key' => env('OTP_VERIFIER_KEY'),
     'demo_mode' => (bool) env('DEMO_MODE', false),
 
+    'webauthn' => [
+        'rp_id' => env('WEBAUTHN_RP_ID', parse_url((string) env('APP_URL', 'http://127.0.0.1:8000'), PHP_URL_HOST) ?: '127.0.0.1'),
+        'rp_name' => env('WEBAUTHN_RP_NAME', env('APP_NAME', 'vibekit')),
+        'origins' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('WEBAUTHN_ORIGINS', env('APP_URL', 'http://127.0.0.1:8000'))),
+        ))),
+    ],
+
     'api' => [
         'default_per_page' => 50,
         'max_per_page' => 100,

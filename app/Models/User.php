@@ -9,12 +9,16 @@ use Filament\Panel;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * @property string|null $password
+ */
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -33,6 +37,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'suspended_until',
         'reset_required_at',
         'auth_revision',
+        'webauthn_user_handle',
     ];
 
     /**
@@ -67,6 +72,26 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin->value && $this->isActive();
+    }
+
+    /**
+     * @return HasMany<Passkey, $this>
+     */
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(Passkey::class);
+    }
+
+    public function ensureWebauthnHandle(): string
+    {
+        if (is_string($this->webauthn_user_handle) && $this->webauthn_user_handle !== '') {
+            return $this->webauthn_user_handle;
+        }
+
+        $handle = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $this->forceFill(['webauthn_user_handle' => $handle])->save();
+
+        return $handle;
     }
 
     public function totpCredential(): HasOne
