@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Api\V1\AdminReferralController;
 use App\Http\Controllers\Api\V1\AdminTicketController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\BrandingController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasskeyController as ApiPasskeyController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\UploadController;
@@ -61,6 +63,10 @@ Route::prefix('v1')
                     Route::post('/tickets/{ticket}/messages', [TicketController::class, 'storeMessage'])->name('api.v1.tickets.messages.store');
                     Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->name('api.v1.tickets.close');
 
+                    Route::get('/referrals/me', [ReferralController::class, 'me'])->name('api.v1.referrals.me');
+                    Route::get('/referrals/invites', [ReferralController::class, 'invites'])->name('api.v1.referrals.invites.index');
+                    Route::post('/referrals/invites', [ReferralController::class, 'sendInvite'])->name('api.v1.referrals.invites.store');
+
                     Route::middleware(RequireSudo::class)->group(function (): void {
                         Route::post('/me/email-change', [ProfileController::class, 'startEmailChange'])->name('api.v1.me.email-change');
                         Route::post('/me/email-change/confirm', [ProfileController::class, 'confirmEmailChange'])->name('api.v1.me.email-change.confirm');
@@ -77,9 +83,11 @@ Route::prefix('v1')
                             Route::get('/audit-events', [AdminUserController::class, 'auditEvents'])->name('api.v1.admin.audit-events.index');
                             Route::get('/tickets', [AdminTicketController::class, 'index'])->name('api.v1.admin.tickets.index');
                             Route::patch('/tickets/{ticket}', [AdminTicketController::class, 'update'])->name('api.v1.admin.tickets.update');
+                            Route::get('/referrals/leaderboard', [AdminReferralController::class, 'leaderboard'])->name('api.v1.admin.referrals.leaderboard');
 
                             Route::middleware(RequireSudo::class)->group(function (): void {
                                 Route::post('/users/{user}/actions', [AdminUserController::class, 'action'])->name('api.v1.admin.users.actions');
+                                Route::post('/referrals/{conversion}/review', [AdminReferralController::class, 'review'])->name('api.v1.admin.referrals.review');
                             });
                         });
                 });

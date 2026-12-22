@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\ReferralService;
 use App\Services\RuntimeSettingsService;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -10,9 +11,12 @@ use Dedoc\Scramble\Support\Generator\Schema;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,6 +41,25 @@ class AppServiceProvider extends ServiceProvider
     {
         Queue::before(function (): void {
             app(RuntimeSettingsService::class)->refreshIfStale();
+        });
+
+        Event::listen(Registered::class, function (Registered $event): void {
+            if ($event->user instanceof User) {
+                $req = request();
+                $code = $req->cookie(ReferralService::CODE_COOKIE);
+                $inviteToken = $req->cookie(ReferralService::INVITE_COOKIE);
+                app(ReferralService::class)->attributeSignup(
+                    referredUser: $event->user,
+                    code: is_string($code) ? $code : null,
+                    inviteToken: is_string($inviteToken) ? $inviteToken : null,
+                );
+            }
+        });
+
+        Event::listen(Verified::class, function (Verified $event): void {
+            if ($event->user instanceof User) {
+                app(ReferralService::class)->qualifyIfEligible($event->user);
+            }
         });
 
         RateLimiter::for('api', function (Request $request): Limit {

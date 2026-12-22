@@ -29,6 +29,6 @@ echo "==> [8/9] OpenAPI 3.1 contract validation"
 php artisan openapi:validate
 
 echo "==> [9/9] PHPUnit tests"
-php artisan test
+php -d memory_limit=512M ./vendor/bin/phpunit
 
 echo "==> All CI checks passed!"
