@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\BrandingController;
 use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasskeyController as ApiPasskeyController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SessionController;
@@ -41,6 +42,12 @@ Route::prefix('v1')
                     Route::get('/me/passkeys', [ApiPasskeyController::class, 'index'])->name('api.v1.me.passkeys.index');
                     Route::post('/uploads', [UploadController::class, 'store'])->name('api.v1.uploads.store');
                     Route::get('/uploads/{upload}', [UploadController::class, 'show'])->name('api.v1.uploads.show');
+
+                    Route::get('/notifications', [NotificationController::class, 'index'])->name('api.v1.notifications.index');
+                    Route::patch('/notifications/{notification}', [NotificationController::class, 'markRead'])->name('api.v1.notifications.read');
+                    Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('api.v1.notifications.read-all');
+                    Route::get('/me/notification-preferences', [NotificationController::class, 'preferences'])->name('api.v1.me.notification-preferences.index');
+                    Route::patch('/me/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.v1.me.notification-preferences.update');
 
                     Route::middleware(RequireSudo::class)->group(function (): void {
                         Route::post('/me/email-change', [ProfileController::class, 'startEmailChange'])->name('api.v1.me.email-change');
