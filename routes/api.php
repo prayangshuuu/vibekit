@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Api\V1\AdminTicketController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\BrandingController;
 use App\Http\Controllers\Api\V1\LegalController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasskeyController as ApiPasskeyController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\SessionController;
+use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
@@ -49,6 +51,13 @@ Route::prefix('v1')
                     Route::get('/me/notification-preferences', [NotificationController::class, 'preferences'])->name('api.v1.me.notification-preferences.index');
                     Route::patch('/me/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.v1.me.notification-preferences.update');
 
+                    Route::get('/tickets', [TicketController::class, 'index'])->name('api.v1.tickets.index');
+                    Route::post('/tickets', [TicketController::class, 'store'])->name('api.v1.tickets.store');
+                    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('api.v1.tickets.show');
+                    Route::get('/tickets/{ticket}/messages', [TicketController::class, 'messages'])->name('api.v1.tickets.messages.index');
+                    Route::post('/tickets/{ticket}/messages', [TicketController::class, 'storeMessage'])->name('api.v1.tickets.messages.store');
+                    Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->name('api.v1.tickets.close');
+
                     Route::middleware(RequireSudo::class)->group(function (): void {
                         Route::post('/me/email-change', [ProfileController::class, 'startEmailChange'])->name('api.v1.me.email-change');
                         Route::post('/me/email-change/confirm', [ProfileController::class, 'confirmEmailChange'])->name('api.v1.me.email-change.confirm');
@@ -63,6 +72,8 @@ Route::prefix('v1')
                         ->group(function (): void {
                             Route::get('/users', [AdminUserController::class, 'index'])->name('api.v1.admin.users.index');
                             Route::get('/audit-events', [AdminUserController::class, 'auditEvents'])->name('api.v1.admin.audit-events.index');
+                            Route::get('/tickets', [AdminTicketController::class, 'index'])->name('api.v1.admin.tickets.index');
+                            Route::patch('/tickets/{ticket}', [AdminTicketController::class, 'update'])->name('api.v1.admin.tickets.update');
 
                             Route::middleware(RequireSudo::class)->group(function (): void {
                                 Route::post('/users/{user}/actions', [AdminUserController::class, 'action'])->name('api.v1.admin.users.actions');
