@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\UploadController;
+use App\Http\Controllers\Api\V1\WebhookController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
 use App\Http\Middleware\EnsureRole;
@@ -62,6 +63,16 @@ Route::prefix('v1')
                 Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])
                     ->middleware(RequireAbilityOrSession::class.':tickets:write')
                     ->name('api.v1.tickets.close');
+
+                Route::get('/webhooks', [WebhookController::class, 'index'])
+                    ->middleware(RequireAbilityOrSession::class.':webhooks:read')
+                    ->name('api.v1.webhooks.index');
+                Route::get('/webhooks/{endpoint}/deliveries', [WebhookController::class, 'deliveries'])
+                    ->middleware(RequireAbilityOrSession::class.':webhooks:read')
+                    ->name('api.v1.webhooks.deliveries.index');
+                Route::get('/webhooks/{endpoint}/deliveries/{delivery}', [WebhookController::class, 'showDelivery'])
+                    ->middleware(RequireAbilityOrSession::class.':webhooks:read')
+                    ->name('api.v1.webhooks.deliveries.show');
             });
 
             Route::middleware([RequireFirstPartySession::class, EnsureCurrentAuthRevision::class])->group(function (): void {
@@ -86,6 +97,11 @@ Route::prefix('v1')
                     Route::post('/referrals/invites', [ReferralController::class, 'sendInvite'])->name('api.v1.referrals.invites.store');
 
                     Route::middleware(RequireSudo::class)->group(function (): void {
+                        Route::post('/webhooks', [WebhookController::class, 'store'])->name('api.v1.webhooks.store');
+                        Route::patch('/webhooks/{endpoint}', [WebhookController::class, 'update'])->name('api.v1.webhooks.update');
+                        Route::delete('/webhooks/{endpoint}', [WebhookController::class, 'destroy'])->name('api.v1.webhooks.destroy');
+                        Route::post('/webhooks/{endpoint}/rotate-secret', [WebhookController::class, 'rotateSecret'])->name('api.v1.webhooks.rotate-secret');
+                        Route::post('/webhooks/{endpoint}/deliveries/{delivery}/retry', [WebhookController::class, 'retryDelivery'])->name('api.v1.webhooks.deliveries.retry');
                         Route::get('/me/tokens', [TokenController::class, 'index'])->name('api.v1.me.tokens.index');
                         Route::post('/me/tokens', [TokenController::class, 'store'])->name('api.v1.me.tokens.store');
                         Route::delete('/me/tokens/{token}', [TokenController::class, 'destroy'])->name('api.v1.me.tokens.destroy');
