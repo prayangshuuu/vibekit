@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AttachRequestId;
+use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ValidateJsonBody;
 use App\Support\Api\ApiError;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->prepend(AttachRequestId::class);
         $middleware->append(ValidateJsonBody::class);
+        $middleware->append(CheckMaintenanceMode::class);
         $middleware->statefulApi();
 
         $middleware->web(append: [

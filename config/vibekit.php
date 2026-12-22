@@ -15,6 +15,8 @@ return [
         'favicon_url' => '/favicon.ico',
     ],
 
+    'otp_verifier_key' => env('OTP_VERIFIER_KEY'),
+
     'api' => [
         'default_per_page' => 50,
         'max_per_page' => 100,
