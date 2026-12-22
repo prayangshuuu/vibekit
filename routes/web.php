@@ -2,9 +2,13 @@
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Auth\EmailOtpController;
+use App\Http\Controllers\Auth\SudoController;
+use App\Http\Controllers\Auth\TotpController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\DemoInboxController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\RequireSudo;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Route;
@@ -18,19 +22,31 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/login/otp', [EmailOtpController::class, 'show'])->name('login.otp');
     Route::post('/login/otp', [EmailOtpController::class, 'issue'])->name('login.otp.issue');
     Route::post('/login/otp/verify', [EmailOtpController::class, 'verify'])->name('login.otp.verify');
+
+    Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.login');
+    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store']);
 });
 
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
 
-Route::middleware([
-    'auth',
-    'verified',
-    EnsureCurrentAuthRevision::class,
-    EnsureRole::class.':'.UserRole::User->value,
-])->group(function (): void {
-    Route::get('/dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
+    Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');
+    Route::post('/sudo', [SudoController::class, 'store']);
+
+    Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
+
+    Route::middleware(RequireSudo::class)->group(function (): void {
+        Route::post('/security/mfa/totp/begin', [TotpController::class, 'begin']);
+        Route::post('/security/mfa/totp/confirm', [TotpController::class, 'confirm']);
+        Route::post('/security/mfa/totp/recovery-codes', [TotpController::class, 'rotateRecovery']);
+        Route::delete('/security/mfa/totp', [TotpController::class, 'disable']);
+    });
+
+    Route::middleware(EnsureRole::class.':'.UserRole::User->value)->group(function (): void {
+        Route::get('/dashboard', function () {
+            return Inertia::render('dashboard');
+        })->name('dashboard');
+    });
 });
 
 Scramble::registerUiRoute('docs/api')

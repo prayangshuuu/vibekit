@@ -69,9 +69,14 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->role === UserRole::Admin->value && $this->isActive();
     }
 
+    public function totpCredential(): HasOne
+    {
+        return $this->hasOne(UserTotpCredential::class);
+    }
+
     public function hasEnrolledTotp(): bool
     {
-        return $this->two_factor_confirmed_at !== null;
+        return $this->totpCredential()->whereNotNull('confirmed_at')->exists();
     }
 
     /**

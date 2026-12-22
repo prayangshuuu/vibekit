@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Fortify\RedirectIfTotpEnrolled;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
@@ -115,6 +119,15 @@ class FortifyServiceProvider extends ServiceProvider
             if ($event->user instanceof User && request()->hasSession()) {
                 app(SessionMetadataService::class)->recordLogin(request(), $event->user, 'password');
             }
+        });
+
+        Fortify::authenticateThrough(function (): array {
+            return array_filter([
+                config('fortify.limiters.login') ? EnsureLoginIsNotThrottled::class : null,
+                RedirectIfTotpEnrolled::class,
+                AttemptToAuthenticate::class,
+                PrepareAuthenticatedSession::class,
+            ]);
         });
 
         RateLimiter::for('login', function (Request $request): Limit {
