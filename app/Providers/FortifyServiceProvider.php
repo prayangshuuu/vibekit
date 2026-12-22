@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Providers;
+
+use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\UpdateUserPassword;
+use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Responses\ParityPasswordResetLinkResponse;
+use App\Models\User;
+use App\Services\SessionMetadataService;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
+
+class FortifyServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        $this->app->singleton(
+            SuccessfulPasswordResetLinkRequestResponse::class,
+            ParityPasswordResetLinkResponse::class,
+        );
+
+        $this->app->singleton(
+            FailedPasswordResetLinkRequestResponse::class,
+            ParityPasswordResetLinkResponse::class,
+        );
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        Fortify::createUsersUsing(CreateNewUser::class);
+        Fortify::updateUserProfileInformationUsing(UpdateUserProfileInformation::class);
+        Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
+        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+
+        Fortify::loginView(fn () => Inertia::render('auth/login', [
+            'canResetPassword' => true,
+            'status' => session('status'),
+        ]));
+
+        Fortify::registerView(fn () => Inertia::render('auth/register'));
+
+        Fortify::requestPasswordResetLinkView(fn () => Inertia::render('auth/forgot-password', [
+            'status' => session('status'),
+        ]));
+
+        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
+            'email' => (string) $request->query('email', ''),
+            'token' => (string) $request->route('token'),
+        ]));
+
+        Fortify::verifyEmailView(fn () => Inertia::render('auth/verify-email', [
+            'status' => session('status'),
+        ]));
+
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $normalizedEmail = User::normalizeEmail((string) $request->input('email', ''));
+            $user = User::query()->where('email_normalized', $normalizedEmail)->first();
+
+            if (! $user instanceof User || $user->password === '') {
+                return null;
+            }
+
+            if (! $user->isActive()) {
+                return null;
+            }
+
+            if (! Hash::check((string) $request->input('password', ''), $user->password)) {
+                return null;
+            }
+
+            return $user;
+        });
+
+        Event::listen(Login::class, function (Login $event): void {
+            if ($event->user instanceof User && request()->hasSession()) {
+                app(SessionMetadataService::class)->recordLogin(request(), $event->user, 'password');
+            }
+        });
+
+        Event::listen(Registered::class, function (Registered $event): void {
+            if ($event->user instanceof User && request()->hasSession()) {
+                app(SessionMetadataService::class)->recordLogin(request(), $event->user, 'password');
+            }
+        });
+
+        RateLimiter::for('login', function (Request $request): Limit {
+            return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
+        });
+    }
+}

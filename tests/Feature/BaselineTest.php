@@ -17,15 +17,10 @@ class BaselineTest extends TestCase
         $this->get('/up')->assertOk();
     }
 
-    public function test_incomplete_identity_and_dashboard_routes_are_inaccessible(): void
+    public function test_incomplete_profile_settings_and_unauthenticated_dashboard_are_inaccessible(): void
     {
-        $this->get('/login')->assertNotFound();
-        $this->get('/register')->assertNotFound();
-        $this->get('/forgot-password')->assertNotFound();
-        $this->get('/reset-password/sample-token')->assertNotFound();
-        $this->get('/verify-email')->assertNotFound();
         $this->get('/settings/profile')->assertNotFound();
-        $this->get('/dashboard')->assertNotFound();
+        $this->get('/dashboard')->assertRedirect('/login');
     }
 
     public function test_database_seeder_is_idempotent(): void

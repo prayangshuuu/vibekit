@@ -43,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
 
-            return $user !== null && method_exists($user, 'isAdmin') && $user->isAdmin();
+            return $user !== null && $user->isAdmin();
         });
 
         Scramble::configure()

@@ -1,9 +1,10 @@
+import { Button } from '@/components/ui/button';
 import PublicShellLayout from '@/layouts/public-shell-layout';
 import { SharedData } from '@/types';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 export default function Welcome() {
-    const { branding } = usePage<SharedData>().props;
+    const { auth, branding } = usePage<SharedData>().props;
 
     return (
         <PublicShellLayout>
@@ -15,6 +16,22 @@ export default function Welcome() {
                     {branding?.tagline ?? 'Production-ready Laravel 12 starter.'} Shared shell, theme persistence, command palette (⌘K / Ctrl+K), and
                     v1 OpenAPI baseline are active.
                 </p>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                    {auth?.user ? (
+                        <Button asChild>
+                            <Link href="/dashboard">Go to Dashboard</Link>
+                        </Button>
+                    ) : (
+                        <>
+                            <Button asChild>
+                                <Link href="/login">Log in</Link>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Link href="/register">Create account</Link>
+                            </Button>
+                        </>
+                    )}
+                </div>
             </section>
         </PublicShellLayout>
     );
