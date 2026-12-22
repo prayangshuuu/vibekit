@@ -14,11 +14,13 @@ use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\TicketController;
+use App\Http\Controllers\Api\V1\TokenController;
 use App\Http\Controllers\Api\V1\UploadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RejectAmbiguousAuthentication;
+use App\Http\Middleware\RequireAbilityOrSession;
 use App\Http\Middleware\RequireFirstPartySession;
 use App\Http\Middleware\RequireSudo;
 use App\Http\Middleware\ValidateJsonBody;
@@ -37,7 +39,30 @@ Route::prefix('v1')
         Route::get('/faq', [FaqController::class, 'index'])->name('api.v1.faq.index');
 
         Route::middleware('auth:sanctum')->group(function (): void {
-            Route::get('/me', [MeController::class, 'show'])->name('api.v1.me');
+            Route::get('/me', [MeController::class, 'show'])
+                ->middleware(RequireAbilityOrSession::class.':profile:read')
+                ->name('api.v1.me');
+
+            Route::middleware(EnsureLegalAccepted::class)->group(function (): void {
+                Route::get('/tickets', [TicketController::class, 'index'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:read')
+                    ->name('api.v1.tickets.index');
+                Route::get('/tickets/{ticket}', [TicketController::class, 'show'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:read')
+                    ->name('api.v1.tickets.show');
+                Route::get('/tickets/{ticket}/messages', [TicketController::class, 'messages'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:read')
+                    ->name('api.v1.tickets.messages.index');
+                Route::post('/tickets', [TicketController::class, 'store'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:write')
+                    ->name('api.v1.tickets.store');
+                Route::post('/tickets/{ticket}/messages', [TicketController::class, 'storeMessage'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:write')
+                    ->name('api.v1.tickets.messages.store');
+                Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])
+                    ->middleware(RequireAbilityOrSession::class.':tickets:write')
+                    ->name('api.v1.tickets.close');
+            });
 
             Route::middleware([RequireFirstPartySession::class, EnsureCurrentAuthRevision::class])->group(function (): void {
                 Route::post('/me/legal-acceptances', [LegalController::class, 'accept'])->name('api.v1.me.legal-acceptances');
@@ -56,18 +81,14 @@ Route::prefix('v1')
                     Route::get('/me/notification-preferences', [NotificationController::class, 'preferences'])->name('api.v1.me.notification-preferences.index');
                     Route::patch('/me/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.v1.me.notification-preferences.update');
 
-                    Route::get('/tickets', [TicketController::class, 'index'])->name('api.v1.tickets.index');
-                    Route::post('/tickets', [TicketController::class, 'store'])->name('api.v1.tickets.store');
-                    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('api.v1.tickets.show');
-                    Route::get('/tickets/{ticket}/messages', [TicketController::class, 'messages'])->name('api.v1.tickets.messages.index');
-                    Route::post('/tickets/{ticket}/messages', [TicketController::class, 'storeMessage'])->name('api.v1.tickets.messages.store');
-                    Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->name('api.v1.tickets.close');
-
                     Route::get('/referrals/me', [ReferralController::class, 'me'])->name('api.v1.referrals.me');
                     Route::get('/referrals/invites', [ReferralController::class, 'invites'])->name('api.v1.referrals.invites.index');
                     Route::post('/referrals/invites', [ReferralController::class, 'sendInvite'])->name('api.v1.referrals.invites.store');
 
                     Route::middleware(RequireSudo::class)->group(function (): void {
+                        Route::get('/me/tokens', [TokenController::class, 'index'])->name('api.v1.me.tokens.index');
+                        Route::post('/me/tokens', [TokenController::class, 'store'])->name('api.v1.me.tokens.store');
+                        Route::delete('/me/tokens/{token}', [TokenController::class, 'destroy'])->name('api.v1.me.tokens.destroy');
                         Route::post('/me/email-change', [ProfileController::class, 'startEmailChange'])->name('api.v1.me.email-change');
                         Route::post('/me/email-change/confirm', [ProfileController::class, 'confirmEmailChange'])->name('api.v1.me.email-change.confirm');
                         Route::post('/me/password', [ProfileController::class, 'changePassword'])->name('api.v1.me.password');
