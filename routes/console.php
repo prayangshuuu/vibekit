@@ -6,6 +6,7 @@ use App\Jobs\RecordWorkerHeartbeatJob;
 use App\Models\AccountDeletion;
 use App\Services\AiRunService;
 use App\Services\WebhookService;
+use App\Support\PublicDemo;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::call(fn (AiRunService $aiRuns): int => $aiRuns->failStale())
@@ -30,3 +31,5 @@ Schedule::call(function (): void {
             }
         });
 })->name('privacy:sweep-due-deletions')->hourly()->onOneServer()->withoutOverlapping();
+
+Schedule::command('demo:reset')->daily()->when(fn (): bool => PublicDemo::isEnabled())->onOneServer()->withoutOverlapping(10);

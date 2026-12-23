@@ -28,7 +28,7 @@ interface LoginProps {
     status?: string;
     canResetPassword: boolean;
     demoLoginEnabled?: boolean;
-    demoAdminReadOnly?: boolean;
+    demoIsPublic?: boolean;
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
 }
@@ -37,7 +37,7 @@ export default function Login({
     status,
     canResetPassword,
     demoLoginEnabled = false,
-    demoAdminReadOnly = false,
+    demoIsPublic = false,
     oauthProviders = [],
     turnstileSiteKey = null,
 }: LoginProps) {
@@ -195,9 +195,10 @@ export default function Login({
                                 Demo Admin
                             </Button>
                         </div>
-                        {demoAdminReadOnly && (
+                        {demoIsPublic && (
                             <p className="text-muted-foreground text-center text-xs">
-                                Demo Admin can view everything but not change it. The demo accounts are shared, so don't enter personal details.
+                                Demo Admin has full access. Anyone can use these accounts, so don't enter personal details. Changes are reset every 24
+                                hours.
                             </p>
                         )}
                     </div>

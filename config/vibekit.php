@@ -25,8 +25,12 @@ return [
     'demo_mode' => (bool) env('DEMO_MODE', false),
 
     'demo' => [
-        // Shows the demo buttons on a public site. Anyone can use them, so the demo admin is read-only there.
+        // Shows the demo buttons on a public site. Anyone can use them, and the demo admin has full access. demo:reset undoes changes daily.
         'public_login' => (bool) env('PUBLIC_DEMO_LOGIN', false),
+        // Shown at the top of every page until an admin changes the announcement.
+        'announcement' => env('PUBLIC_DEMO_LOGIN', false)
+            ? env('DEMO_ANNOUNCEMENT', 'This is a live demo. Anyone can change it, and changes are reset every 24 hours. Please don\'t enter personal details.')
+            : null,
         'user_email' => env('DEMO_USER_EMAIL', 'demo.user@vibekit.local'),
         'admin_email' => env('DEMO_ADMIN_EMAIL', 'demo.admin@vibekit.local'),
         'password' => env('DEMO_USER_PASSWORD', 'password'),

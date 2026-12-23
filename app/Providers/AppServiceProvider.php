@@ -8,6 +8,7 @@ use App\Enums\Module;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Models\User;
 use App\Services\ClamAvScanner;
+use App\Services\DemoResetService;
 use App\Services\GeminiHttpClient;
 use App\Services\ReferralService;
 use App\Services\RuntimeSettingsService;
@@ -54,7 +55,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        PublicDemo::register();
+        DemoResetService::register();
 
         // Without these, /up answers 200 while every page fails.
         Event::listen(DiagnosingHealth::class, function (): void {

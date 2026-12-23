@@ -57,8 +57,8 @@ class ProvisionAdminCommand extends Command
                 ->where('role', UserRole::Admin->value)
                 ->where('status', 'active')
                 ->whereNull('deleted_at')
-                // Anyone can create the public demo admin, so it must not lock the owner out.
-                ->when(PublicDemo::isEnabled(), fn ($query) => $query->where('email_normalized', '!=', config('vibekit.demo.admin_email')))
+                // On a public demo anyone can create admins, so those must not lock the owner out.
+                ->when(PublicDemo::isEnabled(), fn ($query) => $query->whereKey(PublicDemo::ownerIds()))
                 ->lockForUpdate()
                 ->exists();
 

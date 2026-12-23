@@ -68,7 +68,7 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => session('status'),
             'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
             'demoLoginEnabled' => DemoLoginController::isEnabled(),
-            'demoAdminReadOnly' => PublicDemo::isEnabled(),
+            'demoIsPublic' => PublicDemo::isEnabled(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 

@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\Upload;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -53,7 +54,7 @@ class RuntimeSettingsService
         'oauth_github_client_secret' => ['type' => 'nullable_string', 'secret' => true, 'sensitive' => true, 'default_config' => 'services.github.client_secret', 'default' => null],
 
         // Announcement
-        'announcement_message' => ['type' => 'nullable_string', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => null],
+        'announcement_message' => ['type' => 'nullable_string', 'secret' => false, 'sensitive' => false, 'default_config' => 'vibekit.demo.announcement', 'default' => null],
         'announcement_level' => ['type' => 'enum:info,warning', 'secret' => false, 'sensitive' => false, 'default_config' => null, 'default' => 'info'],
 
         // Branding overrides (DB -> config/ENV precedence)
@@ -218,22 +219,7 @@ class RuntimeSettingsService
         $this->validateCombination($key, $normalized);
 
         $newRevision = DB::transaction(function () use ($key, $normalized, $spec, $actor, $reason): int {
-            $revRow = DB::table('settings_revisions')->where('id', 1)->lockForUpdate()->first();
-            $nextRevision = ($revRow !== null ? (int) $revRow->revision : 0) + 1;
-
-            if ($revRow === null) {
-                DB::table('settings_revisions')->insert([
-                    'id' => 1,
-                    'revision' => $nextRevision,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            } else {
-                DB::table('settings_revisions')->where('id', 1)->update([
-                    'revision' => $nextRevision,
-                    'updated_at' => now(),
-                ]);
-            }
+            $nextRevision = $this->startRevision();
 
             if ($spec['secret']) {
                 $ciphertext = is_string($normalized) && $normalized !== ''
@@ -282,14 +268,54 @@ class RuntimeSettingsService
             return $nextRevision;
         });
 
-        DB::afterCommit(function () use ($newRevision): void {
-            Cache::forever(self::CACHE_KEY_REVISION, $newRevision);
-            Cache::forget(self::CACHE_KEY_SNAPSHOT.'.'.$newRevision);
+        $this->useRevision($newRevision);
+
+        return $newRevision;
+    }
+
+    /**
+     * Change the stored rows directly, and make every process load them again.
+     */
+    public function replaceStored(Closure $change): void
+    {
+        $this->useRevision(DB::transaction(function () use ($change): int {
+            $revision = $this->startRevision();
+            $change();
+
+            return $revision;
+        }));
+    }
+
+    private function startRevision(): int
+    {
+        $revRow = DB::table('settings_revisions')->where('id', 1)->lockForUpdate()->first();
+        $nextRevision = ($revRow !== null ? (int) $revRow->revision : 0) + 1;
+
+        if ($revRow === null) {
+            DB::table('settings_revisions')->insert([
+                'id' => 1,
+                'revision' => $nextRevision,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('settings_revisions')->where('id', 1)->update([
+                'revision' => $nextRevision,
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $nextRevision;
+    }
+
+    private function useRevision(int $revision): void
+    {
+        DB::afterCommit(function () use ($revision): void {
+            Cache::forever(self::CACHE_KEY_REVISION, $revision);
+            Cache::forget(self::CACHE_KEY_SNAPSHOT.'.'.$revision);
             $this->inMemoryValues = null;
             $this->loadedRevision = null;
         });
-
-        return $newRevision;
     }
 
     /**

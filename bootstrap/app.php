@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Middleware\AttachRequestId;
-use App\Http\Middleware\BlockDemoAdminUploads;
 use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnforceImpersonationGuards;
 use App\Http\Middleware\EnsureModuleEnabled;
@@ -53,7 +52,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             EnforceImpersonationGuards::class,
-            BlockDemoAdminUploads::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
