@@ -57,9 +57,7 @@ class SignInSettingsService
         }
 
         $write = function (string $key, mixed $value) use ($admin, $reason): void {
-            if ($this->settings->get($key) !== $value) {
-                $this->settings->set($key, $value, $admin, $reason, sudoConfirmed: true);
-            }
+            $this->settings->update([$key => $value], $admin, $reason);
         };
 
         if (! $enabled) {

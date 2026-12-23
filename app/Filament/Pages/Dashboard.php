@@ -26,7 +26,7 @@ class Dashboard extends BaseDashboard
 
     public function getSubheading(): string
     {
-        return config('vibekit.branding.name', 'vibekit').' admin — what needs attention, and how the platform is doing.';
+        return filament()->getBrandName().' admin — what needs attention, and how the platform is doing.';
     }
 
     /**

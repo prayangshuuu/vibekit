@@ -342,3 +342,14 @@ a.vk-row:is(:hover, :focus-visible) {
 .fi-body .fi-btn.fi-color-primary:not(.fi-outlined):hover {
     opacity: 0.9;
 }
+
+.vk-brand-image {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+}
+
+.dark .vk-light-only,
+html:not(.dark) .vk-dark-only {
+    display: none;
+}

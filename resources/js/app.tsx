@@ -7,17 +7,19 @@ import { route as routeFn } from 'ziggy-js';
 import { ErrorBoundary } from './components/error-boundary';
 import { initializeTheme } from './hooks/use-appearance';
 import { handleInvalidResponse } from './lib/invalid-response';
+import { type SharedData } from './types';
 
 declare global {
     const route: typeof routeFn;
 }
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+let appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
     setup({ el, App, props }) {
+        appName = (props.initialPage.props as Partial<SharedData>).branding?.name ?? appName;
         const root = createRoot(el);
 
         root.render(

@@ -13,6 +13,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 /**
  * An admin action with the same rules as its API route: a recently confirmed identity and a stated reason.
@@ -62,7 +63,7 @@ final class SensitiveAction
 
                 try {
                     $run($admin, $data, $action);
-                } catch (ApiException $e) {
+                } catch (ApiException|ValidationException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
                     $action->halt();
                 }

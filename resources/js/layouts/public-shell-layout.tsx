@@ -1,3 +1,5 @@
+import { AnnouncementBanner } from '@/components/announcement-banner';
+import { BrandLogo } from '@/components/brand-logo';
 import { CommandPalette } from '@/components/command-palette';
 import { ToastProvider } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
@@ -24,20 +26,13 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
     return (
         <ToastProvider>
             <div className="bg-background text-foreground flex min-h-screen flex-col">
-                {branding?.announcement && (
-                    <div
-                        role="region"
-                        aria-label="Announcement"
-                        className="border-border bg-muted/60 border-b px-4 py-2 text-center text-xs font-medium"
-                    >
-                        {branding.announcement.message}
-                    </div>
-                )}
+                <AnnouncementBanner />
 
                 <header className="border-border bg-background/95 sticky top-0 z-40 border-b backdrop-blur">
                     <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
                         <div className="flex items-center gap-6">
                             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+                                <BrandLogo className="size-6" fallback={null} />
                                 <span>{branding?.name ?? 'vibekit'}</span>
                             </Link>
                             <nav className="text-muted-foreground hidden items-center gap-4 text-sm md:flex">

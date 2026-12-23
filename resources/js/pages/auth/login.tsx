@@ -28,9 +28,17 @@ interface LoginProps {
     demoLoginEnabled?: boolean;
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
+    registrationsOpen?: boolean;
 }
 
-export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [], turnstileSiteKey = null }: LoginProps) {
+export default function Login({
+    status,
+    canResetPassword,
+    demoLoginEnabled = false,
+    oauthProviders = [],
+    turnstileSiteKey = null,
+    registrationsOpen = true,
+}: LoginProps) {
     const turnstile = useTurnstile(turnstileSiteKey, 'login');
     const [demoRole, setDemoRole] = useState<'user' | 'admin' | null>(null);
     const { data, setData, post, transform, processing, errors, reset } = useForm<LoginForm>({
@@ -187,9 +195,11 @@ export default function Login({ status, canResetPassword, demoLoginEnabled = fal
                     </div>
                 )}
 
-                <div className="text-muted-foreground text-center text-sm">
-                    Don't have an account? <TextLink href={route('register')}>Sign up</TextLink>
-                </div>
+                {registrationsOpen && (
+                    <div className="text-muted-foreground text-center text-sm">
+                        Don't have an account? <TextLink href={route('register')}>Sign up</TextLink>
+                    </div>
+                )}
             </form>
         </AuthLayout>
     );

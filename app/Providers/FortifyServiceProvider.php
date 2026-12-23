@@ -12,6 +12,7 @@ use App\Http\Responses\ParityPasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\LoginLockoutService;
 use App\Services\OAuthService;
+use App\Services\RuntimeSettingsService;
 use App\Services\SessionMetadataService;
 use App\Services\SignInEventService;
 use App\Services\TurnstileService;
@@ -64,12 +65,14 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => true,
             'status' => session('status'),
             'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
+            'registrationsOpen' => app(RuntimeSettingsService::class)->flag('flag_registrations_enabled'),
             'demoLoginEnabled' => DemoLoginController::isEnabled(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [
             'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
+            'registrationsOpen' => app(RuntimeSettingsService::class)->flag('flag_registrations_enabled'),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 

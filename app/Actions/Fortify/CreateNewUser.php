@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Services\RuntimeSettingsService;
 use App\Services\TurnstileService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -23,6 +24,10 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        if (! app(RuntimeSettingsService::class)->flag('flag_registrations_enabled')) {
+            throw ValidationException::withMessages(['email' => ['New sign-ups are currently closed.']]);
+        }
+
         if (app()->bound('request')) {
             app(TurnstileService::class)->verifyIfEnabled(request(), 'register');
         }

@@ -1,3 +1,4 @@
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
@@ -9,6 +10,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
         <AppShell variant="sidebar">
             <AppSidebar />
             <AppContent variant="sidebar">
+                <AnnouncementBanner />
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
                 {children}
             </AppContent>

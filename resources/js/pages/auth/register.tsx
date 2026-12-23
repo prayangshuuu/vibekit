@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
@@ -21,9 +21,10 @@ type RegisterForm = {
 interface RegisterProps {
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
+    registrationsOpen?: boolean;
 }
 
-export default function Register({ oauthProviders = [], turnstileSiteKey = null }: RegisterProps) {
+export default function Register({ oauthProviders = [], turnstileSiteKey = null, registrationsOpen = true }: RegisterProps) {
     const turnstile = useTurnstile(turnstileSiteKey, 'register');
     const { data, setData, post, transform, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
@@ -42,6 +43,17 @@ export default function Register({ oauthProviders = [], turnstileSiteKey = null 
             },
         });
     };
+
+    if (!registrationsOpen) {
+        return (
+            <AuthLayout title="Sign-ups are closed" description="New accounts cannot be created right now. Please check back later.">
+                <Head title="Register" />
+                <Button asChild className="w-full">
+                    <Link href={route('login')}>Log in to an existing account</Link>
+                </Button>
+            </AuthLayout>
+        );
+    }
 
     return (
         <AuthLayout title="Create an account" description="Enter your details below to create your account">

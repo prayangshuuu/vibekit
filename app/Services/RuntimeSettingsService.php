@@ -281,6 +281,21 @@ class RuntimeSettingsService
     }
 
     /**
+     * Save only the values that changed, in the given order: put a switch after the keys it depends on.
+     * The caller must have confirmed the admin's identity.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function update(array $changes, User $admin, string $reason): void
+    {
+        foreach ($changes as $key => $value) {
+            if ($this->get($key) !== $value) {
+                $this->set($key, $value, $admin, $reason, sudoConfirmed: true);
+            }
+        }
+    }
+
+    /**
      * Audited operator recovery for maintenance mode.
      */
     public function recoverMaintenance(?User $actor = null, string $reason = 'Operator maintenance recovery'): int

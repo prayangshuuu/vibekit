@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Http\Middleware\EnsureCurrentAuthRevision;
+use App\Services\BrandingService;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -33,7 +34,8 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->brandName(config('vibekit.branding.name', 'vibekit'))
+            ->brandName(fn (): string => app(BrandingService::class)->publicBranding()['name'])
+            ->favicon(fn (): string => app(BrandingService::class)->publicBranding()['favicon_url'])
             ->brandLogo(fn (): View => view('filament.brand'))
             ->brandLogoHeight('2rem')
             // Same shell, font and neutral colors as the user app. See resources/css/admin.css.

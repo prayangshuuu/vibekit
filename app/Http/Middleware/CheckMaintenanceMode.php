@@ -32,17 +32,27 @@ class CheckMaintenanceMode
             );
         }
 
-        return response('Service temporarily unavailable for maintenance.', 503, [
+        return response()->view('maintenance', ['name' => $this->settings->get('branding_name')], 503, [
             'Retry-After' => '300',
         ]);
     }
 
     private function isExempt(Request $request): bool
     {
-        return $request->is('up')
-            || $request->is('login')
-            || $request->is('logout')
-            || $request->is('admin')
-            || $request->is('admin/*');
+        return $request->is(
+            'up',
+            // Every step an admin may need to sign in and confirm their identity.
+            'login',
+            'login/*',
+            'two-factor-challenge',
+            'sudo',
+            'sudo/*',
+            'logout',
+            // The panel, and the endpoint that all of its buttons and forms post to.
+            'admin',
+            'admin/*',
+            'livewire-*',
+            'branding/asset/*',
+        );
     }
 }

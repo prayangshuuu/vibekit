@@ -4,7 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        @inject('brandingService', 'App\Services\BrandingService')
+        @php($branding = $brandingService->publicBranding())
+        <title inertia>{{ $branding['name'] }}</title>
+        <link rel="icon" href="{{ $branding['favicon_url'] }}">
 
         {{-- Set the theme before first paint, so dark mode does not flash white. --}}
         <script>
@@ -21,6 +24,8 @@
         @routes
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{-- Validated hex colors only, see BrandingService::themeCss(). --}}
+        <style>{!! $brandingService->themeCss() !!}</style>
         @inertiaHead
     </head>
     <body class="font-sans antialiased">

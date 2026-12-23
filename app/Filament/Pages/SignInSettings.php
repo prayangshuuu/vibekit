@@ -14,7 +14,7 @@ use Filament\Support\Icons\Heroicon;
 
 class SignInSettings extends Page
 {
-    protected string $view = 'filament.sign-in-settings';
+    protected string $view = 'filament.settings-list';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
@@ -50,10 +50,10 @@ class SignInSettings extends Page
         $settings = app(SignInSettingsService::class);
 
         return [
-            'features' => [
-                ['Cloudflare Turnstile', 'Blocks bots on login, sign-up and email codes. Allow this hostname in Cloudflare:', (string) parse_url((string) config('app.url'), PHP_URL_HOST), $settings->current('turnstile'), $this->getAction('turnstile')],
-                ['Google sign-in', 'Add this redirect URL in Google Cloud:', url('/oauth/google/callback'), $settings->current('google'), $this->getAction('google')],
-                ['GitHub sign-in', 'Add this callback URL in your GitHub OAuth app:', url('/oauth/github/callback'), $settings->current('github'), $this->getAction('github')],
+            'rows' => [
+                ['name' => 'Cloudflare Turnstile', 'help' => 'Blocks bots on login, sign-up and email codes. Allow this hostname in Cloudflare:', 'value' => (string) parse_url((string) config('app.url'), PHP_URL_HOST), 'on' => $settings->current('turnstile')['enabled'], 'action' => 'turnstile'],
+                ['name' => 'Google sign-in', 'help' => 'Add this redirect URL in Google Cloud:', 'value' => url('/oauth/google/callback'), 'on' => $settings->current('google')['enabled'], 'action' => 'google'],
+                ['name' => 'GitHub sign-in', 'help' => 'Add this callback URL in your GitHub OAuth app:', 'value' => url('/oauth/github/callback'), 'on' => $settings->current('github')['enabled'], 'action' => 'github'],
             ],
         ];
     }
