@@ -41,6 +41,10 @@ Leave the `// make:module` comments in place: they mark where the command adds c
 
 After each change run `./bin/check`, and run `./bin/ci` before opening a pull request.
 
+## Starting a new app
+
+The `vibekit` skill in `.agents/skills/vibekit` turns this template into the user's own app. It renames everything and deletes the Git history, so use it only when the user asks for it by name.
+
 ## Laravel Boost
 
 `.mcp.json` connects agents to [Laravel Boost](https://github.com/laravel/boost), which can read the routes, database schema, logs and documentation for the installed versions. It only runs locally. Use it to look things up instead of guessing.

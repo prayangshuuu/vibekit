@@ -166,7 +166,7 @@ class AdminAppSettingsTest extends TestCase
 
         $this->save('branding', ['name' => 'Changed', 'tagline' => 'x', 'primary_color' => '#18181b', 'accent_color' => '#2563eb', 'light' => UploadedFile::fake()->image('logo.png', 64, 64)]);
 
-        $this->assertSame('vibekit', $this->settings->get('branding_name'));
+        $this->assertSame(config('vibekit.branding.name'), $this->settings->get('branding_name'));
         $this->assertNull($this->settings->get('branding_light_upload_id'));
     }
 }
