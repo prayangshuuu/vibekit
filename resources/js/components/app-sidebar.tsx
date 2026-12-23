@@ -4,7 +4,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid } from 'lucide-react';
+import { BookOpen, Gift, HelpCircle, KeyRound, LayoutGrid, LifeBuoy, Shield, Sparkles, Webhook } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -13,17 +13,47 @@ const mainNavItems: NavItem[] = [
         url: '/dashboard',
         icon: LayoutGrid,
     },
+    {
+        title: 'Support Tickets',
+        url: '/tickets',
+        icon: LifeBuoy,
+    },
+    {
+        title: 'AI Runs',
+        url: '/ai',
+        icon: Sparkles,
+    },
+    {
+        title: 'Referrals',
+        url: '/referrals',
+        icon: Gift,
+    },
+    {
+        title: 'API Tokens',
+        url: '/developer/tokens',
+        icon: KeyRound,
+    },
+    {
+        title: 'Webhooks',
+        url: '/developer/webhooks',
+        icon: Webhook,
+    },
+    {
+        title: 'Sessions & Privacy',
+        url: '/security/account',
+        icon: Shield,
+    },
 ];
 
 const footerNavItems: NavItem[] = [
     {
-        title: 'Repository',
-        url: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
+        title: 'FAQ',
+        url: '/faq',
+        icon: HelpCircle,
     },
     {
-        title: 'Documentation',
-        url: 'https://laravel.com/docs/starter-kits',
+        title: 'API Docs',
+        url: '/docs/api',
         icon: BookOpen,
     },
 ];

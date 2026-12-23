@@ -1,7 +1,15 @@
 import { LucideIcon } from 'lucide-react';
 
 export interface Auth {
-    user: User;
+    user: User | null;
+    real_user_id?: number | null;
+}
+
+export interface ImpersonationState {
+    active: boolean;
+    target_name?: string | null;
+    target_email?: string | null;
+    expires_at: string;
 }
 
 export interface Branding {
@@ -50,6 +58,7 @@ export interface SharedData {
     quote?: { message: string; author: string };
     branding: Branding;
     auth: Auth;
+    impersonation: ImpersonationState | null;
     flash?: FlashMessages;
     [key: string]: unknown;
 }

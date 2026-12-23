@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
+import { apiFetch } from '@/lib/api';
 import { Bell } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface NotificationItem {
     id: string;
@@ -13,15 +14,46 @@ export function NotificationBell() {
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<NotificationItem[]>([]);
     const [unread, setUnread] = useState(0);
+    const containerRef = useRef<HTMLDivElement>(null);
 
-    async function load() {
-        const res = await fetch('/api/v1/notifications', { credentials: 'include' });
+    const load = useCallback(async () => {
+        const res = await apiFetch('/api/v1/notifications');
         if (res.ok) {
             const json = (await res.json()) as { data: NotificationItem[]; meta: { unread_count: number } };
             setItems(json.data);
             setUnread(json.meta.unread_count);
         }
-    }
+    }, []);
+
+    useEffect(() => {
+        void load();
+    }, [load]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(false);
+            }
+        };
+
+        const onPointerDown = (event: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('mousedown', onPointerDown);
+
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('mousedown', onPointerDown);
+        };
+    }, [open]);
 
     async function toggle() {
         const next = !open;
@@ -32,12 +64,12 @@ export function NotificationBell() {
     }
 
     async function markAllRead() {
-        await fetch('/api/v1/notifications/read-all', { method: 'POST', credentials: 'include' });
+        await apiFetch('/api/v1/notifications/read-all', { method: 'POST' });
         await load();
     }
 
     return (
-        <div className="relative">
+        <div ref={containerRef} className="relative">
             <Button type="button" variant="ghost" size="icon" aria-label="Notifications" onClick={toggle}>
                 <Bell className="h-4 w-4" />
                 {unread > 0 && (

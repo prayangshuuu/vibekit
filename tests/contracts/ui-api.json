@@ -1,0 +1,69 @@
+{
+    "ai_run_create": {
+        "method": "POST",
+        "path": "/api/v1/ai/runs",
+        "request": { "prompt_key": "support.triage", "input": "My invoice failed." },
+        "status": 202,
+        "response": {
+            "id": "7",
+            "status": "succeeded",
+            "result": { "category": "billing" },
+            "error_code": null,
+            "model": "gemini-test",
+            "input_tokens": 1,
+            "output_tokens": 1,
+            "cache_hit": false
+        }
+    },
+    "token_create": {
+        "method": "POST",
+        "path": "/api/v1/me/tokens",
+        "request": { "name": "CI token", "abilities": ["profile:read"], "expires_at": "<iso-date>" },
+        "status": 201,
+        "response": { "id": "3", "name": "CI token", "abilities": ["profile:read"], "expires_at": "2030-01-01T00:00:00+00:00", "token": "3|plaintext-secret" }
+    },
+    "account_deletion": {
+        "method": "POST",
+        "path": "/api/v1/me/deletion",
+        "request": { "confirmation": "DELETE" },
+        "status": 204,
+        "response": null
+    },
+    "webhook_create": {
+        "method": "POST",
+        "path": "/api/v1/webhooks",
+        "request": { "url": "https://hooks.example.com/receiver", "subscribed_events": ["ticket.created"] },
+        "status": 201,
+        "response": { "id": "5", "url": "https://hooks.example.com/receiver", "subscribed_events": ["ticket.created"], "enabled": true, "signing_secret": "whsec_plaintext" }
+    },
+    "ticket_create": {
+        "method": "POST",
+        "path": "/api/v1/tickets",
+        "request": { "subject": "Broken invoice", "priority": "normal", "body": "It fails." },
+        "status": 201,
+        "response": { "id": "9", "subject": "Broken invoice", "status": "open", "priority": "normal", "last_reply_at": null }
+    },
+    "referral_summary": {
+        "method": "GET",
+        "path": "/api/v1/referrals/me",
+        "request": null,
+        "status": 200,
+        "response": { "code": "ABC123", "url": "https://app.test/r/ABC123", "clicks": 12, "signups": 4, "qualified": 2, "rewarded": 1 }
+    },
+    "sessions": {
+        "method": "GET",
+        "path": "/api/v1/me/sessions",
+        "request": null,
+        "status": 200,
+        "response": [
+            { "id": "s1", "device": "Desktop", "browser": "Firefox", "ip": "203.0.113.7", "last_active_at": "2030-01-01T00:00:00+00:00", "current": true }
+        ]
+    },
+    "sign_ins": {
+        "method": "GET",
+        "path": "/api/v1/me/sign-ins",
+        "request": null,
+        "status": 200,
+        "response": [{ "id": "1", "method": "password", "status": "succeeded", "ip": "203.0.113.9", "occurred_at": "2030-01-01T00:00:00+00:00" }]
+    }
+}

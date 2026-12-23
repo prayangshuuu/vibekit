@@ -1,4 +1,6 @@
+import { CommandPalette } from '@/components/command-palette';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
+import { ToastProvider } from '@/components/toaster';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useState } from 'react';
 
@@ -9,6 +11,7 @@ interface AppShellProps {
 
 export function AppShell({ children, variant = 'header' }: AppShellProps) {
     const [isOpen, setIsOpen] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('sidebar') !== 'false' : true));
+    const [paletteOpen, setPaletteOpen] = useState(false);
 
     const handleSidebarChange = (open: boolean) => {
         setIsOpen(open);
@@ -20,19 +23,25 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
 
     if (variant === 'header') {
         return (
-            <div className="flex min-h-screen w-full flex-col">
-                <ImpersonationBanner />
-                {children}
-            </div>
+            <ToastProvider>
+                <div className="flex min-h-screen w-full flex-col">
+                    <ImpersonationBanner />
+                    <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+                    {children}
+                </div>
+            </ToastProvider>
         );
     }
 
     return (
-        <SidebarProvider defaultOpen={isOpen} open={isOpen} onOpenChange={handleSidebarChange}>
-            <div className="flex min-h-screen w-full flex-col">
-                <ImpersonationBanner />
-                <div className="flex flex-1">{children}</div>
-            </div>
-        </SidebarProvider>
+        <ToastProvider>
+            <SidebarProvider defaultOpen={isOpen} open={isOpen} onOpenChange={handleSidebarChange}>
+                <div className="flex min-h-screen w-full flex-col">
+                    <ImpersonationBanner />
+                    <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+                    <div className="flex flex-1">{children}</div>
+                </div>
+            </SidebarProvider>
+        </ToastProvider>
     );
 }

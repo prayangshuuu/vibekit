@@ -42,7 +42,7 @@ export default function TwoFactorChallenge() {
                             onChange={(e) => setData('code', e.target.value)}
                             placeholder="123456"
                         />
-                        <InputError message={errors.code} />
+                        <InputError message={errors.recovery_code || errors.code} />
                     </div>
                 ) : (
                     <div className="grid gap-2">
@@ -56,7 +56,7 @@ export default function TwoFactorChallenge() {
                             onChange={(e) => setData('recovery_code', e.target.value)}
                             placeholder="XXXX-XXXX"
                         />
-                        <InputError message={errors.code} />
+                        <InputError message={errors.recovery_code || errors.code} />
                     </div>
                 )}
 
