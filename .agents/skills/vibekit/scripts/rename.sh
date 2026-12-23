@@ -15,7 +15,7 @@ NAME="$(printf '%s' "$INPUT" | tr '\n\r\t' '   ' | tr -d '"\\$`' | sed 's/^ *//;
 
 # The code uses a short name with only a-z and 0-9, such as recipebox.
 SLUG="$(slug "$NAME")"
-[ ${#SLUG} -ge 2 ] || SLUG="$(slug "${2:-}")"
+[ ${#SLUG} -ge 2 ] || SLUG="$(slug "$(basename "${2:-}" .git)")"
 [ -n "$SLUG" ] || SLUG=myapp
 [[ "$SLUG" =~ ^[a-z] ]] || SLUG="app$SLUG"
 case "$SLUG" in

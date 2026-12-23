@@ -85,38 +85,29 @@ To add a single feature to vibekit, see [Build your first feature](docs/FIRST_FE
 If you can describe an idea in one sentence, you can make an app. You do not need to know how to code. It is made for hackathons, beginners and curious kids: you bring the idea, and your coding agent plans, builds and checks the app.
 
 > [!NOTE]
-> **Under 18?** Do this together with a parent or another adult. Coding agents have a minimum age and can cost money, so the account should be theirs. Leave out the commands in step 2 that skip permission prompts on a family computer, and never put your real address, school or passwords in your app.
+> **Under 18?** Do this together with a parent or another adult. Coding agents have a minimum age and can cost money, so the account should be theirs. Leave out the flags in step 1 that skip permission prompts on a family computer, and never put your real address, school or passwords in your app.
 
 ### Before you start
 
 Install these once, from top to bottom:
 
 1. [Docker Desktop](https://www.docker.com/products/docker-desktop/). Open it and leave it open.
-2. [Node.js](https://nodejs.org), the version marked LTS.
-3. [Git](https://git-scm.com).
-4. One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
-5. Optional: the [GitHub CLI](https://cli.github.com). Sign in once with `gh auth login`, and your app is saved in a private GitHub repository automatically.
+2. [Git](https://git-scm.com).
+3. One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
+4. Optional: the [GitHub CLI](https://cli.github.com). Sign in once with `gh auth login`, and your app is saved in a private GitHub repository automatically.
 
-You type the commands below into a **terminal**, a window for text commands. On a Mac, press `⌘ Space`, type `Terminal` and press Enter. On Windows, first [install WSL](https://learn.microsoft.com/windows/wsl/install), then open `Ubuntu` from the Start menu and install Node.js, Git and the agent in there.
+You type the commands below into a **terminal**, a window for text commands. On a Mac, press `⌘ Space`, type `Terminal` and press Enter. On Windows, first [install WSL](https://learn.microsoft.com/windows/wsl/install), then open `Ubuntu` from the Start menu and install Git and the agent in there.
 
-### 1. Install the vibekit skill
+### 1. Clone vibekit and open your agent in it
 
 Copy this into the terminal and press Enter:
 
 ```bash
-npx skills add prayangshuuu/vibekit -g
+git clone https://github.com/prayangshuuu/vibekit.git
+cd vibekit
 ```
 
-If you installed it before, get the newest version with `npx skills update vibekit -g`.
-
-### 2. Make a folder and open your agent in it
-
-**This folder becomes your app and your new repository**, so start with an empty one:
-
-```bash
-mkdir toolshare
-cd toolshare
-```
+**This folder becomes your app and your new repository.** You do not have to rename anything: your agent does it first. The vibekit skill is already in it, so there is nothing else to install.
 
 Then start the agent. These commands let it work without asking for permission at every step:
 
@@ -129,7 +120,7 @@ Then start the agent. These commands let it work without asking for permission a
 > [!WARNING]
 > In this mode the agent runs any command without asking, with access to your files and accounts. Use a virtual machine, or a computer without important data. Without the flag everything below still works, but you have to approve each step.
 
-### 3. Tell it your idea
+### 2. Tell it your idea
 
 Copy this and fill it in:
 
@@ -143,7 +134,7 @@ Time: 24 hours
 
 In Codex, write `$vibekit` instead of `/vibekit`. Use any language, and any idea: small, silly or huge. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
 
-If the folder already has other files in it, the app gets its own folder inside it, so that nothing of yours is mixed up. In a Git project of yours, that folder is next to the project.
+You can also paste the address of an empty GitHub repository instead of a repo name.
 
 The time decides how much gets built:
 
@@ -157,17 +148,17 @@ The time decides how much gets built:
 
 Even a one-hour build is split into small prompts, so there is always something working to show.
 
-### 4. Let it work
+### 3. Let it work
 
 You don't have to do anything else. In the same folder and without more questions, your agent:
 
-1. puts vibekit into the folder and renames everything to your app,
-2. creates your private GitHub repository, if you are signed in,
+1. renames the folder from `vibekit` to your repo name, and then the whole project to your app,
+2. replaces the vibekit remote with your own private GitHub repository, if you are signed in,
 3. writes the plan, the documents and many small build prompts,
 4. executes all prompts, one after the other, and looks at each part working,
 5. runs all tests and quality checks before it delivers.
 
-It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, start your agent in the same folder again and type one line, with the number of prompts it told you:
+It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, open your app's folder, start your agent and type one line, with the number of prompts it told you:
 
 ```text
 Execute prompt 1 - 20
@@ -175,7 +166,9 @@ Execute prompt 1 - 20
 
 It skips what is done.
 
-### 5. Show it and change it
+A link called `vibekit` stays next to your app's folder, because your agent was started there. When your agent is closed, you can delete the link with `rm vibekit`. You need to do that before you clone vibekit again in the same place.
+
+### 4. Show it and change it
 
 At the end you have an app with demo data, a three-minute demo script in `docs/DEMO.md`, and a list of what is still open, such as API keys that only you can add.
 
@@ -193,6 +186,19 @@ To change something, open your agent in the same folder and say it in your own w
 > Many hackathons have rules about templates and AI tools. Read them before you start, and name vibekit and your agent in your submission if they ask for it.
 
 Good to know: building an app uses a lot of your agent's quota. Your app gets its own Git history with you as the only author, the template's history is saved in a file next to your folder, and nothing is ever pushed to vibekit.
+
+<details>
+<summary><strong>Use the skill in every folder</strong> (optional)</summary>
+
+With [Node.js](https://nodejs.org), you can install the skill once and use it without cloning first. In an empty folder, it downloads vibekit itself.
+
+```bash
+npx skills add prayangshuuu/vibekit -g
+```
+
+An installed skill is used instead of the one in your clone, so keep it up to date with `npx skills update vibekit -g`.
+
+</details>
 
 ### Step by step, without the skill
 

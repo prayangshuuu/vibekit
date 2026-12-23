@@ -14,6 +14,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 git clone -q --bare "$SOURCE" "$WORK/vibekit.git"
 git -C "$WORK/vibekit.git" update-ref refs/heads/main "$(git rev-parse HEAD)"
 export VIBEKIT_URL="$WORK/vibekit.git"
+export HOME="$WORK/home"
+mkdir "$HOME"
+git config --global user.name Ada
+git config --global user.email ada@example.com
 GET="$SOURCE/.agents/skills/vibekit/scripts/get-vibekit.sh"
 
 cd "$WORK"
@@ -43,6 +47,14 @@ for kind in empty agent-files own-repo; do
 done
 [ -f ../agent-files/.claude/settings.json ] || fail "the settings of the agent are gone"
 [ "$(git remote get-url origin)" = "$WORK/own.git" ] || fail "the user's own repository was replaced"
+
+# The usual way: a fresh clone called vibekit gets the name of the repo first, and the old path keeps working.
+mkdir "$WORK/clones" "$WORK/clones/tool-share"
+git clone -q --branch main "$WORK/vibekit.git" "$WORK/clones/vibekit"
+cd "$WORK/clones/vibekit"
+[ "$(bash "$GET" 'Tool Share' https://github.com/ada/Tool-Share.git | tail -1)" = "$(cd "$WORK/clones" && pwd -P)/tool-share-app" ] || fail "the clone was not renamed"
+[ -z "$(ls ../tool-share)" ] && [ -L ../vibekit ] && [ -f "$WORK/clones/vibekit/artisan" ] || fail "the old path does not work anymore"
+[ "$(bash "$GET" 'Tool Share' tool-share | tail -1 | xargs basename)" = tool-share-app ] || fail "running it again renamed the folder again"
 mkdir "$WORK/notes"
 cd "$WORK/notes"
 echo mine >homework.txt
@@ -112,26 +124,45 @@ bash $S/fresh-history.sh --yes
 [ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
 [ -z "$(git remote)" ] || fail "the vibekit remote is still there"
 
-# A fake GitHub on which "recipe-box" is taken.
+# A fake GitHub on which "recipe-box" is taken and "made-before" is empty.
 mkdir "$WORK/bin"
 cat >"$WORK/bin/gh" <<'GH'
 #!/bin/bash
 case "$1 $2" in
     'auth status') [ -z "${NO_LOGIN:-}" ] ;;
     'api user') echo ada ;;
-    'repo view') [ "$3" = ada/recipe-box ] ;;
+    'repo view')
+        [ -d "$HUB/$(basename "$3").git" ] || exit 1
+        [ -n "$(git -C "$HUB/$(basename "$3").git" for-each-ref)" ] && echo false || echo true
+        ;;
     'repo create')
         [[ " $* " == *' --private '* ]] || exit 1
         git init -q --bare "$HUB/$(basename "$3").git"
-        git remote add origin "$HUB/$(basename "$3").git"
         ;;
 esac
 GH
 chmod +x "$WORK/bin/gh"
 export HUB="$WORK/hub"
+mkdir "$HUB"
+git clone -q --bare "$WORK/vibekit.git" "$HUB/recipe-box.git"
+git init -q --bare "$HUB/made-before.git"
+git config --global url."$HUB/".insteadOf https://github.com/ada/
+TAKEN="$(git -C "$HUB/recipe-box.git" rev-parse main)"
 NO_LOGIN=1 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null && [ -z "$(git remote)" ] || fail "it did not go on without GitHub"
 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null
 [ "$(git -C "$HUB/recipe-box-app.git" rev-parse main)" = "$(git rev-parse HEAD)" ] || fail "the app was not saved on GitHub"
+[ "$(git -C "$HUB/recipe-box.git" rev-parse main)" = "$TAKEN" ] || fail "it pushed over existing work"
+for repo in made-before https://github.com/ada/by-address.git; do
+    git remote remove origin
+    PATH="$WORK/bin:$PATH" bash $S/publish.sh "$repo" >/dev/null
+    [ "$(git config remote.origin.url)" = "https://github.com/ada/$(basename "$repo" .git).git" ] || fail "the remote for $repo is wrong"
+    [ "$(git -C "$HUB/$(basename "$repo" .git).git" rev-parse main)" = "$(git rev-parse HEAD)" ] || fail "the app was not saved in $repo"
+done
+git remote remove origin
+PATH="$WORK/bin:$PATH" bash $S/publish.sh "$HUB/recipe-box.git" 2>/dev/null && fail "it pushed over existing work"
+git remote remove origin
+PATH="$WORK/bin:$PATH" bash $S/publish.sh https://github.com/prayangshuuu/vibekit 2>/dev/null && fail "it accepted vibekit as the user's repository"
+git remote add origin "$HUB/x.git"
 git remote set-url origin https://github.com/prayangshuuu/vibekit.git
 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box 2>/dev/null && fail "it pushed to vibekit"
 

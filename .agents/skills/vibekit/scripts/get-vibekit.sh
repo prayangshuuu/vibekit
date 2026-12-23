@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Puts the vibekit template into the folder you are in. The last line of the output is the folder to work in.
-# It uses an empty folder, an empty Git repository or an untouched clone of vibekit as it is.
+# Turns the folder you are in into the new app. The last line of the output is the folder to work in.
+# A fresh clone of vibekit is used as it is, and a folder called "vibekit" gets the name of the repo first.
+# In an empty folder or an empty Git repository it downloads vibekit.
 # Any other folder holds somebody's files, so there the app gets a folder of its own.
-# Usage: get-vibekit.sh "My App" [repo-name]
+# Usage: get-vibekit.sh "My App" [repo name or address]
 set -euo pipefail
 
 NAME="${1:?Usage: get-vibekit.sh \"My App\" [repo-name]}"
 REPO="${2:-$NAME}"
+REPO="$(basename "${REPO%/}" .git)"
 URL="${VIBEKIT_URL:-https://github.com/prayangshuuu/vibekit.git}"
 export GIT_TERMINAL_PROMPT=0
 
@@ -44,11 +46,33 @@ empty_folder() {
     fi
 }
 
+FOLDER="$(printf '%s' "$REPO" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')"
+
+# The agent that runs this was started in the old folder and stops working without it, so a link stays behind.
+rename_folder() {
+    local old new name
+    old="$(pwd -P)"
+    [[ "$(basename "$old")" == vibekit* ]] && [ -n "$FOLDER" ] || return 0
+    case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) return 0 ;; esac # Windows has no reliable links.
+    for name in "$FOLDER" "$FOLDER-app" "$FOLDER-2" "$FOLDER-3"; do
+        new="$(dirname "$old")/$name"
+        [ "$new" != "$old" ] || return 0
+        [ -e "$new" ] || [ -L "$new" ] || break
+        new=''
+    done
+    [ -n "$new" ] || fail "Folders called $FOLDER already exist. Choose another repo name."
+    mv "$old" "$new"
+    ln -s "$name" "$old" || { mv "$new" "$old"; fail "The folder could not be renamed."; }
+    cd "$new"
+    echo "Renamed the folder to $name. \"$(basename "$old")\" is now only a link to it."
+}
+
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [ -n "$ROOT" ] && (cd "$ROOT" && untouched_clone); then
     cd "$ROOT"
+    rename_folder
     echo "Using this copy of vibekit."
-    pwd
+    pwd -P
     exit 0
 fi
 
@@ -65,7 +89,6 @@ if empty_folder && { [ -z "$ROOT" ] || [ "$ROOT" = "$(pwd -P)" ]; }; then
     git reset -q --hard "refs/remotes/$REMOTE/main"
 else
     [ -z "$ROOT" ] || cd "$ROOT/.." # Never put the new app inside another repository.
-    FOLDER="$(printf '%s' "$REPO" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')"
     [ -n "$FOLDER" ] || fail "\"$REPO\" cannot be used as a repo name. Use English letters and digits."
     [ ! -e "$FOLDER" ] || fail "$PWD/$FOLDER already exists. Choose another repo name."
     echo "This folder already has other files in it, so the app gets its own folder"

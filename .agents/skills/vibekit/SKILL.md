@@ -11,7 +11,7 @@ Input: the user's idea, or `continue`.
 
 `SKILL` below is the folder of this file. After phase 2 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
 
-**The folder the user is in becomes their app and their new repository.** Everything happens there, in one run: prepare it, plan, write the prompts, execute all prompts, check, deliver. The user never has to switch folders or start a second session.
+**The folder the user is in becomes their app and their new repository.** Usually it is a fresh clone of vibekit. Everything happens there, in one run: rename the folder, rename the project, add the new remote, plan, write the prompts, execute all prompts, check, deliver. The user never has to create a folder, switch folders or start a second session.
 
 ## Rules for the whole run
 
@@ -46,7 +46,7 @@ Fix what you can yourself, such as starting Docker. Explain the rest one step at
 Then ask **only for what is missing**, in one short message:
 
 > 1. What is your app called?
-> 2. What should the GitHub repo be called? I create it for you, and only you can see it.
+> 2. What should the GitHub repo be called? I rename this folder to it and create a repo that only you can see. If you already made an empty one, paste its address.
 > 3. How much time do you have until it must be ready? For example: 6 hours, 2 days, 2 weeks.
 >
 > Say "you choose" for anything you don't mind.
@@ -61,15 +61,17 @@ The app name can be in any language. The repo name needs English letters, digits
 
 ## 2. Turn this folder into their app
 
-1. Put the template into the folder the user is in:
+Do this first, in this order, before planning anything.
+
+1. Rename the folder:
 
    ```bash
    bash SKILL/scripts/get-vibekit.sh "App Name" "repo-name"
    ```
 
-   It uses an empty folder, an empty Git repository or a fresh copy of vibekit as it is. Only if the folder already holds other files does it make a folder with the repo name, so that nothing of the user gets mixed up or lost. The last line it prints is the folder to work in, with absolute paths if your tools do not keep the current folder. If it is a new one, tell the user its path and go on. If the download fails, **stop**.
+   A fresh clone called `vibekit` gets the repo name. A link with the old name stays behind, because this session was started there and stops working without it: do not delete it during the run. In an empty folder or an empty Git repository, the script downloads vibekit into it. Only if the folder holds other work does it make a separate folder, so that nothing gets lost. The last line it prints is the folder to work in. Use that path from now on, with absolute paths if your tools do not keep the current folder, and tell the user. If the download fails, **stop**.
 2. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
-3. Rename it, give it its own history and save it on GitHub:
+3. Rename the project, give it its own history, and add the user's own remote:
 
    ```bash
    bash SKILL/scripts/only-me.sh
@@ -81,7 +83,7 @@ The app name can be in any language. The repo name needs English letters, digits
 
    This removes the template's history from this folder and commits everything again as the user, dated now. The old history is saved next to the folder. Check it: `git log --format='%an <%ae> %ad'` may only show the user and today. If it shows anyone else, stop.
 
-   `publish.sh` uses the GitHub login of the terminal and creates a private repository. If the name is taken, it uses a similar one: tell the user which. If GitHub is not connected or the upload fails, go on, and give the user the command at the end.
+   `publish.sh` uses the GitHub login of the terminal and creates a private repository, or uses the empty one that already has this name. If the user gave the address of a repository, pass it instead of the name in all three scripts. If the name is taken by a repository with files in it, it uses a similar one: tell the user which. Check with `git remote -v` that `origin` is the user's and that vibekit is gone. If GitHub is not connected or the upload fails, go on, and give the user the command at the end.
 
 With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts.
 
@@ -142,7 +144,7 @@ Everything must have been checked in the last prompt: `./bin/ci`, the browser te
 
 - That the app is ready. Open it in their browser if you can, and give the address, the demo email and the password. Then how to sign in as an admin.
 - Three things to try first.
-- Where the app is: the folder and the GitHub address.
+- Where the app is: the new folder and the GitHub address. If a link called `vibekit` was left behind, give the command to remove it after closing this session: `rm` with its path, without a slash at the end.
 - How to go on: open this folder, start the agent and say what to change in their own words, such as "make the buttons green", "add a page for my friends", "it is broken" or "undo that".
 - How to give the demo.
 - Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).
