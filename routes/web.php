@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\AgentGuideController;
 use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\EmailOtpController;
 use App\Http\Controllers\Auth\OAuthController;
@@ -133,3 +134,7 @@ Scramble::registerUiRoute('docs/api')
 Scramble::registerJsonSpecificationRoute('docs/api/v1.json')
     ->middleware(['web', RestrictedDocsAccess::class])
     ->name('api.docs.json');
+
+Route::get('/docs/api/AGENT.md', AgentGuideController::class)
+    ->middleware(RestrictedDocsAccess::class)
+    ->name('api.docs.agent');

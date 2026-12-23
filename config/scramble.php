@@ -78,7 +78,7 @@ return [
          * Stoplight Elements config options: https://docs.stoplight.io/docs/elements/b074dc47b2826-elements-configuration-options
          */
         'elements' => [
-            'view' => 'scramble::docs',
+            'view' => 'docs.api',
             'theme' => 'light',
             'hideTryIt' => false,
             'hideSchemas' => false,
