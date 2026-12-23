@@ -11,18 +11,126 @@ on:
         options:
           - staging
           - production
+      action:
+        description: Operation to perform
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - rollback
+      image_tag:
+        description: Image tag to roll back to (deploys always use the commit SHA)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Validate Request
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Resolve image
+        id: image
+        env:
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ "$ENVIRONMENT" = production ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Production can only be released from main."
+            exit 1
+          fi
+          if [ "$ACTION" = deploy ]; then
+            TAG="$GITHUB_SHA"
+          else
+            TAG="$IMAGE_TAG"
+          fi
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::A valid image_tag is required for rollback."
+            exit 1
+          fi
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:$TAG" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: prepare
+    if: inputs.action == 'deploy'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build Immutable Image
+    needs: [prepare, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push production image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: production
+          push: true
+          tags: ${{ needs.prepare.outputs.image }}
+
   deploy:
-    name: Deploy (${{ inputs.environment }})
+    name: ${{ inputs.action }} (${{ inputs.environment }})
+    needs: [prepare, build]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success'
+      && (needs.build.result == 'success' || inputs.action == 'rollback')
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Verify release configuration
+      - name: Run remote ${{ inputs.action }}
+        env:
+          ACTION: ${{ inputs.action }}
+          IMAGE: ${{ needs.prepare.outputs.image }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          test -f bin/release-smoke
-          test -f docs/DEPLOYMENT.md
-          echo "Approval-protected deployment workflow verified for ${{ inputs.environment }}."
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is required."
+              exit 1
+            fi
+          done
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/vibekit}"
+          if ! [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9/_.-]+$ ]]; then
+            echo "::error::DEPLOY_PATH must be a plain absolute path."
+            exit 1
+          fi
+
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy)
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          OPTS=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes)
+
+          scp "${OPTS[@]}" compose.prod.yaml bin/remote-deploy "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+          # shellcheck disable=SC2029 # values are validated above and expanded here on purpose
+          ssh "${OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "bash '$DEPLOY_PATH/remote-deploy' '$ACTION' '$IMAGE'"

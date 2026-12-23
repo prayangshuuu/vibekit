@@ -4,31 +4,34 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> [1/8] Composer validate"
+echo "==> [1/10] Composer validate"
 composer validate --strict
 
-echo "==> [2/8] PHP Pint (check)"
+echo "==> [2/10] PHP Pint (check)"
 ./vendor/bin/pint --test
 
-echo "==> [3/8] Larastan / PHPStan"
+echo "==> [3/10] Larastan / PHPStan"
 ./vendor/bin/phpstan analyse --memory-limit=512M
 
-echo "==> [4/8] ESLint"
+echo "==> [4/10] ESLint"
 npm run lint:check
 
-echo "==> [5/8] Prettier (check)"
+echo "==> [5/10] Prettier (check)"
 npm run format:check
 
-echo "==> [6/8] TypeScript type check"
+echo "==> [6/10] TypeScript type check"
 npm run types
 
-echo "==> [7/9] Vite production build"
+echo "==> [7/10] Frontend tests (Vitest)"
+npm test
+
+echo "==> [8/10] Vite production build"
 npm run build
 
-echo "==> [8/9] OpenAPI 3.1 contract validation"
+echo "==> [9/10] OpenAPI 3.1 contract validation"
 php artisan openapi:validate
 
-echo "==> [9/9] PHPUnit tests"
+echo "==> [10/10] PHPUnit tests"
 php -d memory_limit=512M ./vendor/bin/phpunit
 
 echo "==> All CI checks passed!"

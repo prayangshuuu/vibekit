@@ -38,7 +38,7 @@ echo "==> Building and starting Docker Compose services"
 docker compose up -d --build db redis mailpit
 
 echo "==> Waiting for PostgreSQL and Redis healthchecks"
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
     if docker compose exec -T db pg_isready -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" >/dev/null 2>&1 \
         && docker compose exec -T redis redis-cli ping >/dev/null 2>&1; then
         break
@@ -61,12 +61,12 @@ docker compose exec -T web php artisan migrate --force
 docker compose exec -T web php artisan db:seed --force
 
 echo "==> Verifying pgvector extension and Redis connectivity"
-docker compose exec -T db psql -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" -tAc "SELECT extname FROM pg_extension WHERE extname = 'vector';" | grep -qx 'vector'
-docker compose exec -T redis redis-cli ping | grep -qx 'PONG'
+[ "$(docker compose exec -T db psql -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" -tAc "SELECT extname FROM pg_extension WHERE extname = 'vector';" | tr -d '\r')" = vector ]
+[ "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" = PONG ]
 
 echo ""
 echo "vibekit is ready!"
 echo "  App URL:      http://127.0.0.1:8000"
+echo "  Admin panel:  http://127.0.0.1:8000/admin (bootstrap via: docker compose exec web php artisan vibekit:provision-admin)"
 echo "  Mail inbox:   http://127.0.0.1:8025"
-echo "  API docs:     http://127.0.0.1:8000/api/docs (available after Prompt 2)"
-echo "  Local admin:  Admin provisioning command will be available after Prompt 4."
+echo "  API docs:     http://127.0.0.1:8000/docs/api"

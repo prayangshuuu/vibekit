@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      target: dev
     image: vibekit-app:local
     working_dir: /var/www/html
     command: php artisan serve --host=0.0.0.0 --port=8000
@@ -22,6 +23,13 @@ services:
       MAIL_PORT: 1025
     volumes:
       - .:/var/www/html
+      # Linux binaries stay in the container so they never replace the host's node_modules.
+      - vibekit-node-modules:/var/www/html/node_modules
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +41,10 @@ services:
   worker:
     image: vibekit-app:local
     working_dir: /var/www/html
-    command: php artisan queue:work --tries=3 --timeout=90 --sleep=3
+    restart: unless-stopped
+    command: php artisan queue:work --tries=3 --timeout=90 --sleep=3 --max-jobs=500 --max-time=3600
+    # Let a running job (90s timeout) finish before the container is killed.
+    stop_grace_period: 120s
     environment:
       DB_CONNECTION: pgsql
       DB_HOST: db
@@ -47,6 +58,11 @@ services:
       MAIL_PORT: 1025
     volumes:
       - .:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa 'queue:work' /proc/1/cmdline || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     depends_on:
       web:
         condition: service_started
@@ -58,6 +74,7 @@ services:
   scheduler:
     image: vibekit-app:local
     working_dir: /var/www/html
+    restart: unless-stopped
     command: php artisan schedule:work
     environment:
       DB_CONNECTION: pgsql
@@ -72,6 +89,11 @@ services:
       MAIL_PORT: 1025
     volumes:
       - .:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa 'schedule:work' /proc/1/cmdline || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     depends_on:
       web:
         condition: service_started
@@ -115,5 +137,6 @@ services:
       - "127.0.0.1:${COMPOSE_MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
+  vibekit-node-modules:
   vibekit-pgdata:
   vibekit-redisdata:

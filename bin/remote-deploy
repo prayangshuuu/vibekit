@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Runs on the server. The deploy workflow copies it next to compose.prod.yaml.
+# Usage: remote-deploy <deploy|rollback> <image>
+set -euo pipefail
+
+ACTION="${1:?action is required}"
+IMAGE="${2:?image is required}"
+KEEP_BACKUPS=10
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+case "$ACTION" in
+    deploy | rollback) ;;
+    *) echo "Unknown action: $ACTION" >&2; exit 2 ;;
+esac
+
+compose() {
+    # Never let docker read this script's stdin.
+    docker compose -f compose.prod.yaml "$@" </dev/null
+}
+
+release() {
+    export VIBEKIT_IMAGE="$1"
+    compose up -d --wait --wait-timeout 180 web worker scheduler && compose exec -T web ./bin/release-smoke
+}
+
+PREVIOUS="$(cat .deployed-image 2>/dev/null || true)"
+export VIBEKIT_IMAGE="$IMAGE"
+
+echo "==> Pulling $IMAGE"
+compose pull web worker scheduler
+compose up -d --wait --wait-timeout 120 db redis
+# Started without waiting: it loads signatures for minutes, and uploads stay locked until it is ready.
+compose up -d clamav
+
+if [ "$ACTION" = deploy ]; then
+    echo "==> Backing up the database"
+    mkdir -p backups
+    chmod 700 backups
+    BACKUP="backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).dump"
+    (
+        umask 077
+        # shellcheck disable=SC2016 # expanded inside the container
+        compose exec -T db sh -c 'pg_dump --format=custom --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"' >"$BACKUP.partial"
+    )
+    mv "$BACKUP.partial" "$BACKUP"
+    echo "    $BACKUP"
+    find backups -name 'pre-deploy-*.dump' | sort -r | tail -n "+$((KEEP_BACKUPS + 1))" | while IFS= read -r old; do rm -f -- "$old"; done
+
+    echo "==> Running migrations"
+    compose run --rm -T web php artisan migrate --force
+fi
+
+echo "==> Starting $IMAGE"
+if release "$IMAGE"; then
+    echo "$IMAGE" >.deployed-image
+    echo "==> $ACTION complete"
+    exit 0
+fi
+
+echo "==> $ACTION failed" >&2
+compose logs --tail 50 web worker scheduler >&2 || true
+if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$IMAGE" ]; then
+    echo "==> Restoring $PREVIOUS (migrations are not reverted)" >&2
+    release "$PREVIOUS" || echo "==> Restoring the previous image also failed" >&2
+fi
+exit 1

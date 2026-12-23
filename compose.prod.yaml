@@ -1,0 +1,112 @@
+services:
+  web:
+    image: ${VIBEKIT_IMAGE:?VIBEKIT_IMAGE is required}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${COMPOSE_APP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      MALWARE_SCAN_DRIVER: clamav
+      CLAMAV_HOST: clamav
+    volumes:
+      - vibekit-storage:/var/www/html/storage/app
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ${VIBEKIT_IMAGE:?VIBEKIT_IMAGE is required}
+    restart: unless-stopped
+    command: php artisan queue:work --tries=3 --timeout=90 --sleep=3 --max-jobs=500 --max-time=3600
+    # Let a running job (90s timeout) finish before the container is killed.
+    stop_grace_period: 120s
+    env_file:
+      - .env
+    environment:
+      MALWARE_SCAN_DRIVER: clamav
+      CLAMAV_HOST: clamav
+    volumes:
+      - vibekit-storage:/var/www/html/storage/app
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa 'queue:work' /proc/1/cmdline || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      web:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    image: ${VIBEKIT_IMAGE:?VIBEKIT_IMAGE is required}
+    restart: unless-stopped
+    command: php artisan schedule:work
+    env_file:
+      - .env
+    environment:
+      MALWARE_SCAN_DRIVER: clamav
+      CLAMAV_HOST: clamav
+    volumes:
+      - vibekit-storage:/var/www/html/storage/app
+    healthcheck:
+      test: ["CMD-SHELL", "grep -qa 'schedule:work' /proc/1/cmdline || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      web:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-vibekit}
+      POSTGRES_USER: ${DB_USERNAME:-vibekit}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - vibekit-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-vibekit} -d ${DB_DATABASE:-vibekit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - vibekit-redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Uploads stay quarantined until this is reachable; allow about 2 GB RAM and a few minutes on first start.
+  clamav:
+    image: clamav/clamav-debian:stable
+    restart: unless-stopped
+    volumes:
+      - vibekit-clamav:/var/lib/clamav
+
+volumes:
+  vibekit-clamav:
+  vibekit-pgdata:
+  vibekit-redisdata:
+  vibekit-storage:

@@ -14,6 +14,12 @@ class ReleaseSmokeCommand extends Command
 
     public function handle(): int
     {
+        if (app()->isProduction() && (config('app.debug') || config('vibekit.demo_mode'))) {
+            $this->error('APP_DEBUG and DEMO_MODE must be false in production.');
+
+            return self::FAILURE;
+        }
+
         DB::select('SELECT 1');
 
         if (DB::getDriverName() === 'pgsql') {
