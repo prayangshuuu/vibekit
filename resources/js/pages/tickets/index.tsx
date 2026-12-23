@@ -1,13 +1,24 @@
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DateTime } from '@/components/date-time';
+import { ErrorNotice } from '@/components/error-notice';
+import { FormField } from '@/components/form-field';
+import { pagedPath, Pagination } from '@/components/pagination';
+import { ResourceView } from '@/components/resource-view';
+import { StatusBadge } from '@/components/status-badge';
+import { SubmitButton } from '@/components/submit-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import { apiFetch } from '@/lib/api';
-import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import WorkspacePage from '@/layouts/workspace-page';
+import { apiRequest } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
+import { type SharedData } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { type FormEvent, useState } from 'react';
 
 interface TicketItem {
     id: string;
@@ -21,225 +32,207 @@ interface TicketMessage {
     id: string;
     sender_id: string | null;
     body: string;
-    created_at: string;
+    created_at: string | null;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Support Tickets', href: '/tickets' },
-];
+const TICKETS_PATH = '/api/v1/tickets';
+
+function TicketThread({ ticket, onChange }: { ticket: TicketItem; onChange: () => Promise<void> }) {
+    const { auth } = usePage<SharedData>().props;
+    const [reply, setReply] = useState('');
+    const path = `${TICKETS_PATH}/${ticket.id}`;
+    const messages = useApiResource<TicketMessage[]>(`${path}/messages`);
+    const { run, pending, error } = useApiAction();
+
+    async function handleReply(event: FormEvent) {
+        event.preventDefault();
+        const result = await run('reply', () => apiRequest(`${path}/messages`, { method: 'POST', body: { body: reply } }));
+        if (result.ok) {
+            setReply('');
+            await Promise.all([messages.reload(), onChange()]);
+        }
+    }
+
+    async function handleClose() {
+        const result = await run('close', () => apiRequest(`${path}/close`, { method: 'POST' }));
+        if (result.ok) {
+            toast('Ticket closed.', 'success');
+            await onChange();
+        }
+    }
+
+    return (
+        <section aria-label={`Conversation: ${ticket.subject}`} className="bg-muted/30 space-y-4 border-t p-3">
+            <ResourceView resource={messages} empty="No messages yet.">
+                {(items) => (
+                    <ol className="max-h-96 space-y-2 overflow-y-auto">
+                        {items.map((message) => {
+                            const mine = message.sender_id === String(auth.user?.id);
+
+                            return (
+                                <li key={message.id} className={cn('bg-background max-w-[85%] rounded-lg border p-3 text-sm', mine && 'ml-auto')}>
+                                    <p className="text-muted-foreground mb-1 text-xs">
+                                        <span className="text-foreground font-medium">{mine ? 'You' : 'Support'}</span> ·{' '}
+                                        <DateTime value={message.created_at} fallback="Unknown time" />
+                                    </p>
+                                    <p className="break-words whitespace-pre-wrap">{message.body}</p>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                )}
+            </ResourceView>
+            <ErrorNotice error={error} />
+            {ticket.status === 'closed' ? (
+                <p className="text-muted-foreground text-sm">This ticket is closed.</p>
+            ) : (
+                <form onSubmit={(event) => void handleReply(event)} className="space-y-3">
+                    <FormField id={`ticket-reply-${ticket.id}`} label="Your reply" error={error?.field('body')}>
+                        {(control) => (
+                            <Textarea {...control} rows={3} maxLength={10000} required value={reply} onChange={(e) => setReply(e.target.value)} />
+                        )}
+                    </FormField>
+                    <div className="flex justify-between gap-2">
+                        <ConfirmDialog
+                            trigger="Close ticket"
+                            title="Close this ticket?"
+                            description="Close it once your question is resolved. You can open a new ticket at any time."
+                            confirmLabel="Close"
+                            destructive={false}
+                            pending={pending === 'close'}
+                            disabled={pending !== null}
+                            onConfirm={() => void handleClose()}
+                        />
+                        <SubmitButton size="sm" pending={pending === 'reply'} disabled={pending !== null}>
+                            Send reply
+                        </SubmitButton>
+                    </div>
+                </form>
+            )}
+        </section>
+    );
+}
 
 export default function TicketsIndex() {
-    const [tickets, setTickets] = useState<TicketItem[]>([]);
-    const [selected, setSelected] = useState<TicketItem | null>(null);
-    const [messages, setMessages] = useState<TicketMessage[]>([]);
+    const [page, setPage] = useState(1);
+    const [openId, setOpenId] = useState<string | null>(null);
     const [subject, setSubject] = useState('');
     const [priority, setPriority] = useState('normal');
     const [body, setBody] = useState('');
-    const [replyBody, setReplyBody] = useState('');
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const tickets = useApiResource<TicketItem[]>(pagedPath(TICKETS_PATH, page));
+    const { run, pending, error } = useApiAction();
 
-    const loadTickets = useCallback(async () => {
-        const res = await apiFetch('/api/v1/tickets');
-        if (res.ok) {
-            const json = (await res.json()) as { data: TicketItem[] };
-            setTickets(json.data);
-        } else {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Unable to load tickets.');
-        }
-    }, []);
-
-    const loadMessages = useCallback(async (ticketId: string) => {
-        const res = await apiFetch(`/api/v1/tickets/${ticketId}/messages`);
-        if (res.ok) {
-            const json = (await res.json()) as { data: TicketMessage[] };
-            setMessages(json.data);
-        }
-    }, []);
-
-    useEffect(() => {
-        void loadTickets();
-    }, [loadTickets]);
-
-    async function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        setBusy(true);
-        setError(null);
-        const res = await apiFetch('/api/v1/tickets', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ subject, priority, body }),
-        });
-        setBusy(false);
-
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Failed to create ticket.');
-            return;
-        }
-
-        setSubject('');
-        setBody('');
-        await loadTickets();
-    }
-
-    async function handleReply(e: FormEvent) {
-        e.preventDefault();
-        if (!selected) return;
-        setBusy(true);
-        setError(null);
-        const res = await apiFetch(`/api/v1/tickets/${selected.id}/messages`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ body: replyBody }),
-        });
-        setBusy(false);
-
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Failed to send reply.');
-            return;
-        }
-
-        setReplyBody('');
-        await loadMessages(selected.id);
-    }
-
-    async function handleClose(ticketId: string) {
-        setBusy(true);
-        const res = await apiFetch(`/api/v1/tickets/${ticketId}/close`, { method: 'POST' });
-        setBusy(false);
-        if (res.ok) {
-            await loadTickets();
-            if (selected?.id === ticketId) {
-                setSelected({ ...selected, status: 'closed' });
+    async function handleCreate(event: FormEvent) {
+        event.preventDefault();
+        const result = await run('create', () => apiRequest<TicketItem>(TICKETS_PATH, { method: 'POST', body: { subject, priority, body } }));
+        if (result.ok) {
+            toast('Ticket submitted. We will notify you when support replies.', 'success');
+            setSubject('');
+            setPriority('normal');
+            setBody('');
+            setOpenId(result.data.data.id);
+            if (page === 1) {
+                await tickets.reload();
+            } else {
+                setPage(1);
             }
         }
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Support Tickets" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {error && (
-                    <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-                        {error}
-                    </div>
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>New Ticket</CardTitle>
-                            <CardDescription>Open a support request.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={handleCreate} className="space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="ticket-subject">Subject</Label>
-                                    <Input id="ticket-subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="ticket-priority">Priority</Label>
-                                    <select
-                                        id="ticket-priority"
-                                        className="border-input bg-background rounded-md border px-3 py-2 text-sm"
-                                        value={priority}
-                                        onChange={(e) => setPriority(e.target.value)}
-                                    >
+        <WorkspacePage title="Support Tickets" description="Ask for help and follow the conversation." href="/tickets">
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>New ticket</CardTitle>
+                        <CardDescription>Include any error messages and what you expected.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={(event) => void handleCreate(event)} className="space-y-4">
+                            <ErrorNotice error={error} />
+                            <FormField id="ticket-subject" label="Subject" error={error?.field('subject')}>
+                                {(control) => (
+                                    <Input
+                                        {...control}
+                                        value={subject}
+                                        onChange={(e) => setSubject(e.target.value)}
+                                        minLength={3}
+                                        maxLength={200}
+                                        required
+                                    />
+                                )}
+                            </FormField>
+                            <FormField id="ticket-priority" label="Priority" error={error?.field('priority')}>
+                                {(control) => (
+                                    <NativeSelect {...control} value={priority} onChange={(e) => setPriority(e.target.value)}>
                                         <option value="low">Low</option>
                                         <option value="normal">Normal</option>
                                         <option value="high">High</option>
                                         <option value="urgent">Urgent</option>
-                                    </select>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="ticket-body">Message</Label>
-                                    <textarea
-                                        id="ticket-body"
-                                        rows={4}
-                                        className="border-input bg-background rounded-md border px-3 py-2 text-sm"
+                                    </NativeSelect>
+                                )}
+                            </FormField>
+                            <FormField id="ticket-body" label="Message" error={error?.field('body')}>
+                                {(control) => (
+                                    <Textarea
+                                        {...control}
+                                        rows={5}
+                                        maxLength={10000}
+                                        required
                                         value={body}
                                         onChange={(e) => setBody(e.target.value)}
-                                        required
                                     />
-                                </div>
-                                <Button type="submit" disabled={busy} className="w-full">
-                                    Submit Ticket
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
+                                )}
+                            </FormField>
+                            <SubmitButton pending={pending !== null} className="w-full">
+                                Submit ticket
+                            </SubmitButton>
+                        </form>
+                    </CardContent>
+                </Card>
 
-                    <Card className="lg:col-span-2">
-                        <CardHeader>
-                            <CardTitle>Your Tickets</CardTitle>
-                            <CardDescription>Select a ticket to view the conversation thread.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {tickets.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">No support tickets yet.</p>
-                            ) : (
-                                <ul className="divide-y rounded-md border">
-                                    {tickets.map((t) => (
-                                        <li key={t.id} className="flex items-center justify-between gap-4 p-3">
-                                            <button
-                                                type="button"
-                                                className="text-left hover:underline"
-                                                onClick={() => {
-                                                    setSelected(t);
-                                                    void loadMessages(t.id);
-                                                }}
-                                            >
-                                                <div className="font-medium">{t.subject}</div>
-                                                <div className="text-muted-foreground text-xs">#{t.id}</div>
-                                            </button>
-                                            <div className="flex items-center gap-2">
-                                                <Badge variant="outline">{t.priority}</Badge>
-                                                <Badge>{t.status}</Badge>
-                                                {t.status !== 'closed' && (
-                                                    <Button type="button" size="sm" variant="outline" onClick={() => void handleClose(t.id)}>
-                                                        Close
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </li>
-                                    ))}
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Your tickets</CardTitle>
+                        <CardDescription>Select a ticket to read and reply.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <ResourceView resource={tickets} empty="No support tickets yet.">
+                            {(items) => (
+                                <ul className="divide-y overflow-hidden rounded-md border">
+                                    {items.map((ticket) => {
+                                        const isOpen = openId === ticket.id;
+
+                                        return (
+                                            <li key={ticket.id}>
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={isOpen}
+                                                    className="hover:bg-muted/50 focus-visible:ring-ring flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset"
+                                                    onClick={() => setOpenId(isOpen ? null : ticket.id)}
+                                                >
+                                                    <span className="min-w-0">
+                                                        <span className="block font-medium break-words">{ticket.subject}</span>
+                                                        <span className="text-muted-foreground block text-xs">
+                                                            #{ticket.id} · Last reply: <DateTime value={ticket.last_reply_at} fallback="none yet" />
+                                                        </span>
+                                                    </span>
+                                                    <span className="flex gap-2">
+                                                        {ticket.priority !== 'normal' && <StatusBadge status={ticket.priority} />}
+                                                        <StatusBadge status={ticket.status} />
+                                                    </span>
+                                                </button>
+                                                {isOpen && <TicketThread ticket={ticket} onChange={tickets.reload} />}
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             )}
-
-                            {selected && (
-                                <div className="space-y-3 rounded-md border p-4">
-                                    <div className="font-semibold">Thread: {selected.subject}</div>
-                                    <div className="max-h-60 space-y-2 overflow-y-auto">
-                                        {messages.map((m) => (
-                                            <div key={m.id} className="bg-muted/50 rounded p-2 text-sm">
-                                                <div>{m.body}</div>
-                                                <div className="text-muted-foreground mt-1 text-xs">{m.created_at}</div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    {selected.status !== 'closed' && (
-                                        <form onSubmit={handleReply} className="flex gap-2">
-                                            <Input
-                                                value={replyBody}
-                                                onChange={(e) => setReplyBody(e.target.value)}
-                                                placeholder="Write a reply..."
-                                                required
-                                            />
-                                            <Button type="submit" disabled={busy}>
-                                                Reply
-                                            </Button>
-                                        </form>
-                                    )}
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
+                        </ResourceView>
+                        <Pagination meta={tickets.meta} label="Tickets" onChange={setPage} />
+                    </CardContent>
+                </Card>
             </div>
-        </AppLayout>
+        </WorkspacePage>
     );
 }

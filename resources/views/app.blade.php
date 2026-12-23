@@ -6,6 +6,15 @@
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
+        {{-- Set the theme before first paint, so dark mode does not flash white. --}}
+        <script>
+            try {
+                const saved = localStorage.getItem('appearance');
+                const dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+            } catch {}
+        </script>
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 

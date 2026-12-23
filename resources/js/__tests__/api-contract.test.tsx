@@ -3,6 +3,8 @@ import TokensPage from '@/pages/developer/tokens';
 import WebhooksPage from '@/pages/developer/webhooks';
 import ReferralsPage from '@/pages/referrals/index';
 import AccountSecurityPage from '@/pages/security/account';
+import PasswordPage from '@/pages/settings/password';
+import ProfilePage from '@/pages/settings/profile';
 import TicketsPage from '@/pages/tickets/index';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -14,9 +16,11 @@ const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
-    router: { visit },
+    router: { visit, reload: vi.fn() },
+    usePage: () => ({ url: '/', props: { auth: { user: { id: 1, name: 'Ada', email: 'ada@example.com', role: 'user' } } } }),
 }));
 vi.mock('@/layouts/app-layout', () => ({ default: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+vi.mock('@/layouts/settings/layout', () => ({ default: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 
 interface Contract {
     method: string;
@@ -130,4 +134,24 @@ test('referral page shows the link and counters returned by the API', async () =
     expect(await screen.findByText(contracts.referral_summary.response.url)).toBeTruthy();
     expect(container.textContent).toMatch(/Clicks:\s*12/);
     expect(container.textContent).toMatch(/Sign-ups:\s*4/);
+});
+
+test('profile page submits the name and email payloads the API accepts', async () => {
+    render(<ProfilePage />);
+    fill('Full name', contracts.profile_update.request.name);
+    submitFormOf('Full name');
+    expect(await sentBody(contracts.profile_update)).toEqual(contracts.profile_update.request);
+
+    fill('New email address', contracts.email_change_start.request.email);
+    submitFormOf('New email address');
+    expect(await sentBody(contracts.email_change_start)).toEqual(contracts.email_change_start.request);
+    expect(await screen.findByLabelText('6-digit code')).toBeTruthy();
+});
+
+test('password page submits the payload the API accepts', async () => {
+    render(<PasswordPage />);
+    fill('New password', contracts.password_change.request.password);
+    fill('Confirm new password', contracts.password_change.request.password_confirmation);
+    submitFormOf('New password');
+    expect(await sentBody(contracts.password_change)).toEqual(contracts.password_change.request);
 });

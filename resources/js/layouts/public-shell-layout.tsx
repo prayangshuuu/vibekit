@@ -13,12 +13,12 @@ interface PublicShellLayoutProps {
 
 export default function PublicShellLayout({ children }: PublicShellLayoutProps) {
     const { branding } = usePage<SharedData>().props;
-    const { appearance, updateAppearance } = useAppearance();
+    const { isDark, updateAppearance } = useAppearance();
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const toggleTheme = () => {
-        updateAppearance(appearance === 'dark' ? 'light' : 'dark');
+        updateAppearance(isDark ? 'light' : 'dark');
     };
 
     return (
@@ -44,6 +44,9 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                                 <Link href="/" className="hover:text-foreground transition-colors">
                                     Home
                                 </Link>
+                                <Link href="/faq" className="hover:text-foreground transition-colors">
+                                    FAQ
+                                </Link>
                                 <a href="/docs/api" className="hover:text-foreground transition-colors">
                                     API Docs
                                 </a>
@@ -64,8 +67,14 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                                 <kbd className="border-border bg-muted rounded border px-1.5 py-0.5 text-[10px] font-medium">⌘K</kbd>
                             </Button>
 
-                            <Button type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
-                                {appearance === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={toggleTheme}
+                                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                            >
+                                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                             </Button>
 
                             <Button
@@ -87,6 +96,9 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                             <div className="flex flex-col gap-2 text-sm">
                                 <Link href="/" onClick={() => setMobileMenuOpen(false)} className="hover:bg-muted rounded-md px-2 py-1.5">
                                     Home
+                                </Link>
+                                <Link href="/faq" onClick={() => setMobileMenuOpen(false)} className="hover:bg-muted rounded-md px-2 py-1.5">
+                                    FAQ
                                 </Link>
                                 <a href="/docs/api" onClick={() => setMobileMenuOpen(false)} className="hover:bg-muted rounded-md px-2 py-1.5">
                                     API Docs

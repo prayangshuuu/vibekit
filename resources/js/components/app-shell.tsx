@@ -1,5 +1,6 @@
 import { CommandPalette } from '@/components/command-palette';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
+import { SudoDialog } from '@/components/sudo-dialog';
 import { ToastProvider } from '@/components/toaster';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useState } from 'react';
@@ -27,6 +28,7 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
                 <div className="flex min-h-screen w-full flex-col">
                     <ImpersonationBanner />
                     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+                    <SudoDialog />
                     {children}
                 </div>
             </ToastProvider>
@@ -39,6 +41,7 @@ export function AppShell({ children, variant = 'header' }: AppShellProps) {
                 <div className="flex min-h-screen w-full flex-col">
                     <ImpersonationBanner />
                     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+                    <SudoDialog />
                     <div className="flex flex-1">{children}</div>
                 </div>
             </SidebarProvider>

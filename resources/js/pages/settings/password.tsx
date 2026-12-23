@@ -1,127 +1,85 @@
-import InputError from '@/components/input-error';
+import { ErrorNotice } from '@/components/error-notice';
+import { FormField } from '@/components/form-field';
+import HeadingSmall from '@/components/heading-small';
+import { SubmitButton } from '@/components/submit-button';
+import { Input } from '@/components/ui/input';
+import { useApiAction } from '@/hooks/use-api-action';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { apiRequest } from '@/lib/api';
+import { toast } from '@/lib/toast';
 import { type BreadcrumbItem } from '@/types';
-import { Transition } from '@headlessui/react';
-import { Head, useForm } from '@inertiajs/react';
-import { FormEventHandler, useRef } from 'react';
+import { Head } from '@inertiajs/react';
+import { type FormEvent, useState } from 'react';
 
-import HeadingSmall from '@/components/heading-small';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Password settings',
-        href: '/settings/password',
-    },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Password', href: '/security/password' }];
 
 export default function Password() {
-    const passwordInput = useRef<HTMLInputElement>(null);
-    const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const [password, setPassword] = useState('');
+    const [confirmation, setConfirmation] = useState('');
+    const [revokeOthers, setRevokeOthers] = useState(true);
+    const { run, pending, error } = useApiAction();
 
-    const { data, setData, errors, put, reset, processing, recentlySuccessful } = useForm({
-        current_password: '',
-        password: '',
-        password_confirmation: '',
-    });
-
-    const updatePassword: FormEventHandler = (e) => {
-        e.preventDefault();
-
-        put(route('settings.password.update'), {
-            preserveScroll: true,
-            onSuccess: () => reset(),
-            onError: (errors) => {
-                if (errors.password) {
-                    reset('password', 'password_confirmation');
-                    passwordInput.current?.focus();
-                }
-
-                if (errors.current_password) {
-                    reset('current_password');
-                    currentPasswordInput.current?.focus();
-                }
-            },
-        });
-    };
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        const result = await run('password', () =>
+            apiRequest('/api/v1/me/password', {
+                method: 'POST',
+                body: { password, password_confirmation: confirmation, revoke_other_sessions: revokeOthers },
+            }),
+        );
+        if (result.ok) {
+            toast('Password updated.', 'success');
+            setPassword('');
+            setConfirmation('');
+        }
+    }
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Password settings" />
-
+            <Head title="Password" />
             <SettingsLayout>
-                <div className="space-y-6">
-                    <HeadingSmall title="Update password" description="Ensure your account is using a long, random password to stay secure" />
-
-                    <form onSubmit={updatePassword} className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="current_password">Current password</Label>
-
+                <form onSubmit={(event) => void submit(event)} className="space-y-6">
+                    <HeadingSmall title="Update password" description="Use a long password that you do not use anywhere else" />
+                    <ErrorNotice error={error} />
+                    <FormField id="new-password" label="New password" error={error?.field('password')}>
+                        {(control) => (
                             <Input
-                                id="current_password"
-                                ref={currentPasswordInput}
-                                value={data.current_password}
-                                onChange={(e) => setData('current_password', e.target.value)}
+                                {...control}
                                 type="password"
-                                className="mt-1 block w-full"
-                                autoComplete="current-password"
-                                placeholder="Current password"
-                            />
-
-                            <InputError message={errors.current_password} />
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">New password</Label>
-
-                            <Input
-                                id="password"
-                                ref={passwordInput}
-                                value={data.password}
-                                onChange={(e) => setData('password', e.target.value)}
-                                type="password"
-                                className="mt-1 block w-full"
                                 autoComplete="new-password"
-                                placeholder="New password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
                             />
-
-                            <InputError message={errors.password} />
-                        </div>
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation">Confirm password</Label>
-
+                        )}
+                    </FormField>
+                    <FormField id="new-password-confirmation" label="Confirm new password" error={error?.field('password_confirmation')}>
+                        {(control) => (
                             <Input
-                                id="password_confirmation"
-                                value={data.password_confirmation}
-                                onChange={(e) => setData('password_confirmation', e.target.value)}
+                                {...control}
                                 type="password"
-                                className="mt-1 block w-full"
                                 autoComplete="new-password"
-                                placeholder="Confirm password"
+                                required
+                                value={confirmation}
+                                onChange={(e) => setConfirmation(e.target.value)}
                             />
-
-                            <InputError message={errors.password_confirmation} />
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save password</Button>
-
-                            <Transition
-                                show={recentlySuccessful}
-                                enter="transition ease-in-out"
-                                enterFrom="opacity-0"
-                                leave="transition ease-in-out"
-                                leaveTo="opacity-0"
-                            >
-                                <p className="text-sm text-neutral-600">Saved</p>
-                            </Transition>
-                        </div>
-                    </form>
-                </div>
+                        )}
+                    </FormField>
+                    <label className="flex items-start gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            className="accent-primary mt-0.5 size-4"
+                            checked={revokeOthers}
+                            onChange={(e) => setRevokeOthers(e.target.checked)}
+                        />
+                        <span>
+                            Sign out other sessions and revoke all API tokens
+                            <span className="text-muted-foreground block text-xs">Recommended if someone else may know your password.</span>
+                        </span>
+                    </label>
+                    <SubmitButton pending={pending !== null}>Update password</SubmitButton>
+                </form>
             </SettingsLayout>
         </AppLayout>
     );

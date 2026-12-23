@@ -1,5 +1,7 @@
+import { NavLink } from '@/components/nav-link';
 import { Button } from '@/components/ui/button';
 import PublicShellLayout from '@/layouts/public-shell-layout';
+import { homeFor, isAdmin } from '@/lib/navigation';
 import { SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 
@@ -19,7 +21,7 @@ export default function Welcome() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                     {auth?.user ? (
                         <Button asChild>
-                            <Link href="/dashboard">Go to Dashboard</Link>
+                            <NavLink href={homeFor(auth.user)}>{isAdmin(auth.user) ? 'Go to Admin' : 'Go to Dashboard'}</NavLink>
                         </Button>
                     ) : (
                         <>

@@ -1,104 +1,145 @@
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ConnectedAccounts, type Connection } from '@/components/connected-accounts';
+import { CopyButton } from '@/components/copy-button';
+import { FormField } from '@/components/form-field';
+import HeadingSmall from '@/components/heading-small';
+import { PasskeyManager } from '@/components/passkey-manager';
+import { StatusBadge } from '@/components/status-badge';
+import { SubmitButton } from '@/components/submit-button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { type FormEventHandler, useEffect, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Multi-factor authentication',
-        href: '/security/mfa',
-    },
-];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Security & MFA', href: '/security/mfa' }];
+
+interface Enrollment {
+    secret: string;
+    otpauth_url: string;
+    qr_svg: string;
+}
 
 interface MfaProps {
     totpEnabled: boolean;
-    enrollment?: {
-        secret: string;
-        otpauth_url: string;
-        qr_svg: string;
-    } | null;
+    enrollment?: Enrollment | null;
     recoveryCodes?: string[] | null;
+    connections?: Connection[];
 }
 
-export default function Mfa({ totpEnabled, enrollment, recoveryCodes }: MfaProps) {
+export default function Mfa({ totpEnabled, enrollment, recoveryCodes, connections = [] }: MfaProps) {
     const confirmForm = useForm({ code: '' });
+    const [busy, setBusy] = useState(false);
+
+    // The server sends the QR code only once. Keep it, so a mistyped code does not end the setup.
+    const [activeEnrollment, setActiveEnrollment] = useState<Enrollment | null>(enrollment ?? null);
+    useEffect(() => {
+        if (enrollment) {
+            setActiveEnrollment(enrollment);
+        }
+    }, [enrollment]);
+
+    const visit = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
 
     const submitConfirm: FormEventHandler = (e) => {
         e.preventDefault();
-        confirmForm.post('/security/mfa/totp/confirm');
+        confirmForm.post('/security/mfa/totp/confirm', {
+            preserveScroll: true,
+            onSuccess: () => setActiveEnrollment(null),
+            onFinish: () => confirmForm.reset('code'),
+        });
     };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Multi-factor authentication" />
+            <Head title="Security & MFA" />
             <SettingsLayout>
-                <div className="border-border bg-card max-w-xl space-y-6 rounded-lg border p-6">
-                    <div>
-                        <h1 className="text-xl font-semibold">Two-factor authentication (TOTP)</h1>
-                        <p className="text-muted-foreground mt-1 text-sm">
-                            {totpEnabled ? 'Authenticator app is enabled.' : 'Protect your account with an authenticator app.'}
-                        </p>
+                <div className="space-y-6">
+                    <div className="flex items-start justify-between gap-4">
+                        <HeadingSmall title="Two-factor authentication" description="Require a code from your authenticator app when you sign in" />
+                        <StatusBadge status={totpEnabled ? 'enabled' : 'off'} />
                     </div>
 
-                    {!totpEnabled && !enrollment && (
-                        <Button type="button" onClick={() => router.post('/security/mfa/totp/begin')}>
-                            Begin TOTP enrollment
-                        </Button>
-                    )}
-
-                    {enrollment && (
-                        <div className="border-border space-y-4 border-t pt-4">
-                            <p className="text-sm">
-                                Scan this QR code or enter secret: <code className="font-mono">{enrollment.secret}</code>
-                            </p>
-                            <div className="inline-block rounded bg-white p-3" dangerouslySetInnerHTML={{ __html: enrollment.qr_svg }} />
-                            <form onSubmit={submitConfirm} className="space-y-3">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="confirm-totp">Confirmation code</Label>
-                                    <Input
-                                        id="confirm-totp"
-                                        type="text"
-                                        maxLength={6}
-                                        required
-                                        value={confirmForm.data.code}
-                                        onChange={(e) => confirmForm.setData('code', e.target.value)}
-                                    />
-                                    <InputError message={confirmForm.errors.code} />
-                                </div>
-                                <Button type="submit" disabled={confirmForm.processing}>
-                                    Confirm and enable
-                                </Button>
-                            </form>
-                        </div>
-                    )}
-
                     {recoveryCodes && (
-                        <div className="border-border bg-muted/40 space-y-2 rounded border p-4">
-                            <p className="text-sm font-medium">Save these recovery codes (shown once):</p>
+                        <div className="space-y-3 rounded-md border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                            <p className="text-sm font-semibold">Save your recovery codes</p>
+                            <p className="text-xs">
+                                Each code signs you in once if you lose your authenticator. You will not be able to see them again.
+                            </p>
                             <ul className="grid grid-cols-2 gap-2 font-mono text-xs">
                                 {recoveryCodes.map((code) => (
                                     <li key={code}>{code}</li>
                                 ))}
                             </ul>
+                            <CopyButton value={recoveryCodes.join('\n')} label="Copy codes" />
+                        </div>
+                    )}
+
+                    {!totpEnabled && !activeEnrollment && (
+                        <SubmitButton type="button" pending={busy} onClick={() => router.post('/security/mfa/totp/begin', {}, visit)}>
+                            Set up authenticator
+                        </SubmitButton>
+                    )}
+
+                    {!totpEnabled && activeEnrollment && (
+                        <div className="space-y-4">
+                            <p className="text-sm">Scan this QR code with your authenticator app, or enter the secret manually.</p>
+                            <div
+                                role="img"
+                                aria-label="Authenticator setup QR code"
+                                className="inline-block rounded bg-white p-3"
+                                dangerouslySetInnerHTML={{ __html: activeEnrollment.qr_svg }}
+                            />
+                            <div className="flex flex-wrap items-center gap-3">
+                                <code className="bg-muted rounded px-2 py-1 font-mono text-sm break-all">{activeEnrollment.secret}</code>
+                                <CopyButton value={activeEnrollment.secret} label="Copy secret" />
+                            </div>
+                            <form onSubmit={submitConfirm} className="space-y-3">
+                                <FormField id="confirm-totp" label="6-digit code" error={confirmForm.errors.code}>
+                                    {(control) => (
+                                        <Input
+                                            {...control}
+                                            inputMode="numeric"
+                                            autoComplete="one-time-code"
+                                            maxLength={6}
+                                            required
+                                            value={confirmForm.data.code}
+                                            onChange={(e) => confirmForm.setData('code', e.target.value)}
+                                        />
+                                    )}
+                                </FormField>
+                                <SubmitButton pending={confirmForm.processing}>Confirm and enable</SubmitButton>
+                            </form>
                         </div>
                     )}
 
                     {totpEnabled && (
-                        <div className="border-border flex flex-wrap gap-3 border-t pt-4">
-                            <Button type="button" variant="outline" onClick={() => router.post('/security/mfa/totp/recovery-codes')}>
-                                Rotate recovery codes
-                            </Button>
-                            <Button type="button" variant="destructive" onClick={() => router.delete('/security/mfa/totp')}>
-                                Disable TOTP
-                            </Button>
+                        <div className="flex flex-wrap gap-3">
+                            <ConfirmDialog
+                                trigger="New recovery codes"
+                                title="Generate new recovery codes?"
+                                description="Your existing recovery codes stop working immediately."
+                                confirmLabel="Generate codes"
+                                destructive={false}
+                                pending={busy}
+                                onConfirm={() => router.post('/security/mfa/totp/recovery-codes', {}, visit)}
+                            />
+                            <ConfirmDialog
+                                trigger="Turn off"
+                                triggerLabel="Turn off two-factor authentication"
+                                triggerVariant="destructive"
+                                title="Turn off two-factor authentication?"
+                                description="You will no longer be asked for a code when you sign in."
+                                confirmLabel="Turn off"
+                                pending={busy}
+                                onConfirm={() => router.delete('/security/mfa/totp', visit)}
+                            />
                         </div>
                     )}
                 </div>
+                <PasskeyManager />
+                {connections.length > 0 && <ConnectedAccounts connections={connections} />}
             </SettingsLayout>
         </AppLayout>
     );

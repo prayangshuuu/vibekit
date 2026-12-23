@@ -1,3 +1,4 @@
+import PublicShellLayout from '@/layouts/public-shell-layout';
 import { Head } from '@inertiajs/react';
 
 interface LegalDocumentProps {
@@ -12,9 +13,9 @@ interface LegalDocumentProps {
 
 export default function LegalShow({ document }: LegalDocumentProps) {
     return (
-        <>
+        <PublicShellLayout>
             <Head title={document.title} />
-            <main className="mx-auto max-w-3xl px-6 py-12">
+            <div className="mx-auto max-w-3xl">
                 <header className="mb-8 border-b pb-4">
                     <h1 className="text-3xl font-semibold tracking-tight">{document.title}</h1>
                     <p className="text-muted-foreground mt-2 text-sm">
@@ -22,8 +23,8 @@ export default function LegalShow({ document }: LegalDocumentProps) {
                         {document.published_at ? ` · Published ${new Date(document.published_at).toLocaleDateString()}` : ''}
                     </p>
                 </header>
-                <article className="prose prose-zinc dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: document.content }} />
-            </main>
-        </>
+                <article className="rich-text" dangerouslySetInnerHTML={{ __html: document.content }} />
+            </div>
+        </PublicShellLayout>
     );
 }

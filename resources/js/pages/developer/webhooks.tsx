@@ -1,13 +1,22 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DateTime } from '@/components/date-time';
+import { ErrorNotice } from '@/components/error-notice';
+import { CheckboxGroup, FormField } from '@/components/form-field';
+import { pagedPath, Pagination } from '@/components/pagination';
+import { ResourceView } from '@/components/resource-view';
+import { SecretNotice } from '@/components/secret-notice';
+import { StatusBadge } from '@/components/status-badge';
+import { SubmitButton } from '@/components/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import { apiFetch } from '@/lib/api';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import WorkspacePage from '@/layouts/workspace-page';
+import { apiRequest } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { type FormEvent, useState } from 'react';
 
 interface WebhookItem {
     id: string;
@@ -21,229 +30,233 @@ interface DeliveryItem {
     event: string;
     status: string;
     attempt_count: number;
-    created_at: string;
+    created_at: string | null;
 }
 
-const EVENTS = ['ticket.created', 'ticket.replied', 'ticket.closed', 'referral.qualified', 'referral.rewarded'];
+const WEBHOOKS_PATH = '/api/v1/webhooks';
+const EVENTS = ['ticket.created', 'ticket.replied', 'ticket.closed', 'referral.qualified', 'referral.rewarded'] as const;
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Webhooks', href: '/developer/webhooks' },
-];
+const hasActiveDelivery = (items: DeliveryItem[]) => items.some((item) => item.status === 'pending' || item.status === 'delivering');
 
-export default function WebhooksPage() {
-    const [endpoints, setEndpoints] = useState<WebhookItem[]>([]);
-    const [deliveries, setDeliveries] = useState<DeliveryItem[]>([]);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [url, setUrl] = useState('');
-    const [events, setEvents] = useState<string[]>(['ticket.created']);
-    const [secret, setSecret] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [needsSudo, setNeedsSudo] = useState(false);
+function Deliveries({ endpoint }: { endpoint: WebhookItem }) {
+    const [page, setPage] = useState(1);
+    const path = `${WEBHOOKS_PATH}/${endpoint.id}/deliveries`;
+    const deliveries = useApiResource<DeliveryItem[]>(pagedPath(path, page), { pollWhile: hasActiveDelivery, pollInterval: 5000 });
+    const { run, pending, error } = useApiAction();
 
-    const load = useCallback(async () => {
-        const res = await apiFetch('/api/v1/webhooks');
-        if (res.ok) {
-            const json = (await res.json()) as { data: WebhookItem[] };
-            setEndpoints(json.data);
+    async function handleRetry(delivery: DeliveryItem) {
+        const result = await run(delivery.id, () => apiRequest(`${path}/${delivery.id}/retry`, { method: 'POST' }));
+        if (result.ok) {
+            await deliveries.reload();
         }
-    }, []);
-
-    const loadDeliveries = useCallback(async (id: string) => {
-        const res = await apiFetch(`/api/v1/webhooks/${id}/deliveries`);
-        if (res.ok) {
-            const json = (await res.json()) as { data: DeliveryItem[] };
-            setDeliveries(json.data);
-        }
-    }, []);
-
-    useEffect(() => {
-        void load();
-    }, [load]);
-
-    async function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        setError(null);
-        setNeedsSudo(false);
-        const res = await apiFetch('/api/v1/webhooks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url, subscribed_events: events }),
-        });
-
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-            if (err?.error?.code === 'sudo_required') setNeedsSudo(true);
-            setError(err?.error?.message ?? 'Failed to create webhook endpoint.');
-            return;
-        }
-
-        const json = (await res.json()) as { data: { signing_secret: string } };
-        setSecret(json.data.signing_secret);
-        setUrl('');
-        await load();
-    }
-
-    async function handleDelete(id: string) {
-        setError(null);
-        setNeedsSudo(false);
-        const res = await apiFetch(`/api/v1/webhooks/${id}`, { method: 'DELETE' });
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-            if (err?.error?.code === 'sudo_required') setNeedsSudo(true);
-            setError(err?.error?.message ?? 'Failed to delete endpoint.');
-            return;
-        }
-        await load();
-    }
-
-    async function handleRetry(endpointId: string, deliveryId: string) {
-        setError(null);
-        setNeedsSudo(false);
-        const res = await apiFetch(`/api/v1/webhooks/${endpointId}/deliveries/${deliveryId}/retry`, { method: 'POST' });
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-            if (err?.error?.code === 'sudo_required') setNeedsSudo(true);
-            setError(err?.error?.message ?? 'Failed to retry delivery.');
-            return;
-        }
-        await loadDeliveries(endpointId);
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Webhooks" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {error && (
-                    <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-                        {error}{' '}
-                        {needsSudo && (
-                            <Link href="/sudo" className="font-semibold underline">
-                                Confirm sudo mode →
-                            </Link>
-                        )}
-                    </div>
+        <section aria-label="Recent deliveries" className="bg-muted/30 space-y-3 border-t p-3">
+            <h3 className="text-sm font-semibold">Recent deliveries</h3>
+            <ErrorNotice error={error} />
+            <ResourceView resource={deliveries} empty="No deliveries yet.">
+                {(items) => (
+                    <ul className="bg-background divide-y rounded-md border text-sm">
+                        {items.map((delivery) => (
+                            <li key={delivery.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5">
+                                <div>
+                                    <p className="font-mono text-xs">{delivery.event}</p>
+                                    <p className="text-muted-foreground mt-0.5 text-xs">
+                                        <DateTime value={delivery.created_at} fallback="Unknown time" /> · Attempts: {delivery.attempt_count}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <StatusBadge status={delivery.status} />
+                                    {delivery.status === 'failed' && endpoint.enabled && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={pending !== null}
+                                            onClick={() => void handleRetry(delivery)}
+                                        >
+                                            {pending === delivery.id ? 'Retrying…' : 'Retry'}
+                                        </Button>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                 )}
+            </ResourceView>
+            <Pagination meta={deliveries.meta} label="Deliveries" onChange={setPage} />
+        </section>
+    );
+}
 
-                {secret && (
-                    <div className="rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-                        <div className="font-semibold">Signing secret (shown once):</div>
-                        <code className="mt-2 block rounded bg-black/10 p-2 font-mono text-xs break-all">{secret}</code>
-                    </div>
-                )}
+export default function WebhooksPage() {
+    const [openId, setOpenId] = useState<string | null>(null);
+    const [url, setUrl] = useState('');
+    const [events, setEvents] = useState<string[]>(['ticket.created']);
+    const [secret, setSecret] = useState<string | null>(null);
+    const endpoints = useApiResource<WebhookItem[]>(WEBHOOKS_PATH);
+    const create = useApiAction();
+    const manage = useApiAction();
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Register Endpoint</CardTitle>
-                            <CardDescription>HTTPS port 443 public endpoints only.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={handleCreate} className="space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="webhook-url">HTTPS URL</Label>
+    async function handleCreate(event: FormEvent) {
+        event.preventDefault();
+        const result = await create.run('create', () =>
+            apiRequest<{ signing_secret: string }>(WEBHOOKS_PATH, { method: 'POST', body: { url, subscribed_events: events } }),
+        );
+        if (result.ok) {
+            setSecret(result.data.data.signing_secret);
+            setUrl('');
+            await endpoints.reload();
+        }
+    }
+
+    async function handleToggle(endpoint: WebhookItem) {
+        const result = await manage.run(`toggle-${endpoint.id}`, () =>
+            apiRequest(`${WEBHOOKS_PATH}/${endpoint.id}`, { method: 'PATCH', body: { enabled: !endpoint.enabled } }),
+        );
+        if (result.ok) {
+            toast(endpoint.enabled ? 'Endpoint paused.' : 'Endpoint resumed.', 'success');
+            await endpoints.reload();
+        }
+    }
+
+    async function handleRotate(endpoint: WebhookItem) {
+        const result = await manage.run(`rotate-${endpoint.id}`, () =>
+            apiRequest<{ signing_secret: string }>(`${WEBHOOKS_PATH}/${endpoint.id}/rotate-secret`, { method: 'POST' }),
+        );
+        if (result.ok) {
+            setSecret(result.data.data.signing_secret);
+            window.scrollTo?.({ top: 0 });
+        }
+    }
+
+    async function handleDelete(endpoint: WebhookItem) {
+        const result = await manage.run(`delete-${endpoint.id}`, () => apiRequest(`${WEBHOOKS_PATH}/${endpoint.id}`, { method: 'DELETE' }));
+        if (result.ok) {
+            toast('Endpoint deleted.', 'success');
+            await endpoints.reload();
+        }
+    }
+
+    return (
+        <WorkspacePage title="Webhooks" description="Send signed event notifications to your own services." href="/developer/webhooks">
+            {secret && <SecretNotice title="Your signing secret" value={secret} onDismiss={() => setSecret(null)} />}
+
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>New endpoint</CardTitle>
+                        <CardDescription>Must be a public HTTPS address on port 443.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={(event) => void handleCreate(event)} className="space-y-4">
+                            <ErrorNotice error={create.error} />
+                            <FormField id="webhook-url" label="URL" error={create.error?.field('url')}>
+                                {(control) => (
                                     <Input
-                                        id="webhook-url"
+                                        {...control}
                                         type="url"
                                         placeholder="https://example.com/webhooks"
+                                        maxLength={2048}
+                                        required
                                         value={url}
                                         onChange={(e) => setUrl(e.target.value)}
-                                        required
                                     />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>Subscribed Events</Label>
-                                    <div className="space-y-1.5">
-                                        {EVENTS.map((ev) => (
-                                            <label key={ev} className="flex items-center gap-2 text-sm">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={events.includes(ev)}
-                                                    onChange={() =>
-                                                        setEvents((prev) => (prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev]))
-                                                    }
-                                                />
-                                                <span>{ev}</span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-                                <Button type="submit" className="w-full">
-                                    Create Endpoint
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
+                                )}
+                            </FormField>
+                            <CheckboxGroup
+                                legend="Events"
+                                options={EVENTS}
+                                selected={events}
+                                onChange={setEvents}
+                                error={events.length === 0 ? 'Select at least one event.' : create.error?.field('subscribed_events')}
+                            />
+                            <SubmitButton pending={create.pending !== null} disabled={events.length === 0} className="w-full">
+                                Create endpoint
+                            </SubmitButton>
+                        </form>
+                    </CardContent>
+                </Card>
 
-                    <Card className="lg:col-span-2">
-                        <CardHeader>
-                            <CardTitle>Webhook Endpoints</CardTitle>
-                            <CardDescription>Inspect delivery attempts and retry failed payloads.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {endpoints.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">No webhook endpoints registered.</p>
-                            ) : (
-                                <ul className="divide-y rounded-md border">
-                                    {endpoints.map((ep) => (
-                                        <li key={ep.id} className="flex items-center justify-between gap-4 p-3">
-                                            <button
-                                                type="button"
-                                                className="text-left hover:underline"
-                                                onClick={() => {
-                                                    setSelectedId(ep.id);
-                                                    void loadDeliveries(ep.id);
-                                                }}
-                                            >
-                                                <div className="font-mono text-sm">{ep.url}</div>
-                                                <div className="mt-1 flex flex-wrap gap-1">
-                                                    {ep.subscribed_events.map((ev) => (
-                                                        <Badge key={ev} variant="secondary">
-                                                            {ev}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
-                                            </button>
-                                            <Button type="button" variant="destructive" size="sm" onClick={() => void handleDelete(ep.id)}>
-                                                Delete
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Your endpoints</CardTitle>
+                        <CardDescription>Open an endpoint&apos;s deliveries to inspect or retry them.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <ErrorNotice error={manage.error} />
+                        <ResourceView resource={endpoints} empty="No webhook endpoints yet.">
+                            {(items) => (
+                                <ul className="divide-y overflow-hidden rounded-md border">
+                                    {items.map((endpoint) => {
+                                        const isOpen = openId === endpoint.id;
+                                        const busy = manage.pending !== null;
 
-                            {selectedId && (
-                                <div className="space-y-2 rounded-md border p-4">
-                                    <div className="text-sm font-semibold">Recent Deliveries (Endpoint #{selectedId})</div>
-                                    {deliveries.length === 0 ? (
-                                        <p className="text-muted-foreground text-xs">No deliveries yet.</p>
-                                    ) : (
-                                        <ul className="divide-y text-xs">
-                                            {deliveries.map((d) => (
-                                                <li key={d.id} className="flex items-center justify-between py-2">
-                                                    <div>
-                                                        <span className="font-medium">{d.event}</span> · {d.status} ({d.attempt_count} attempts)
+                                        return (
+                                            <li key={endpoint.id}>
+                                                <div className="space-y-3 p-3">
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <p className="min-w-0 font-mono text-sm break-all">{endpoint.url}</p>
+                                                        <StatusBadge status={endpoint.enabled ? 'enabled' : 'paused'} />
                                                     </div>
-                                                    {d.status === 'failed' && (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {endpoint.subscribed_events.map((name) => (
+                                                            <Badge key={name} variant="secondary" className="font-mono">
+                                                                {name}
+                                                            </Badge>
+                                                        ))}
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-2">
                                                         <Button
                                                             type="button"
                                                             size="sm"
                                                             variant="outline"
-                                                            onClick={() => void handleRetry(selectedId, d.id)}
+                                                            aria-expanded={isOpen}
+                                                            onClick={() => setOpenId(isOpen ? null : endpoint.id)}
                                                         >
-                                                            Retry
+                                                            {isOpen ? 'Hide deliveries' : 'Deliveries'}
                                                         </Button>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                </div>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            disabled={busy}
+                                                            onClick={() => void handleToggle(endpoint)}
+                                                        >
+                                                            {endpoint.enabled ? 'Pause' : 'Resume'}
+                                                        </Button>
+                                                        <ConfirmDialog
+                                                            trigger="Rotate secret"
+                                                            title="Rotate the signing secret?"
+                                                            description="The current secret stops working immediately. Update your service with the new one to keep verifying events."
+                                                            confirmLabel="Rotate"
+                                                            destructive={false}
+                                                            pending={manage.pending === `rotate-${endpoint.id}`}
+                                                            disabled={busy}
+                                                            onConfirm={() => void handleRotate(endpoint)}
+                                                        />
+                                                        <ConfirmDialog
+                                                            trigger="Delete"
+                                                            title="Delete this endpoint?"
+                                                            description={`${endpoint.url} will stop receiving events, and pending deliveries will be cancelled.`}
+                                                            confirmLabel="Delete endpoint"
+                                                            pending={manage.pending === `delete-${endpoint.id}`}
+                                                            disabled={busy}
+                                                            onConfirm={() => void handleDelete(endpoint)}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                {isOpen && <Deliveries endpoint={endpoint} />}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
                             )}
-                        </CardContent>
-                    </Card>
-                </div>
+                        </ResourceView>
+                    </CardContent>
+                </Card>
             </div>
-        </AppLayout>
+        </WorkspacePage>
     );
 }

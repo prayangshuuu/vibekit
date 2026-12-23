@@ -17,10 +17,7 @@ export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
         email: '',
     });
 
-    const verifyForm = useForm({
-        challenge_id: challengeId ?? '',
-        code: '',
-    });
+    const verifyForm = useForm({ code: '' });
 
     const submitIssue: FormEventHandler = (e) => {
         e.preventDefault();
@@ -29,14 +26,16 @@ export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
 
     const submitVerify: FormEventHandler = (e) => {
         e.preventDefault();
-        verifyForm.post('/login/otp/verify');
+        // Read the challenge from props: this page stays mounted after a code is sent, so form state would be stale.
+        verifyForm.transform((data) => ({ ...data, challenge_id: challengeId ?? '' }));
+        verifyForm.post('/login/otp/verify', { onError: () => verifyForm.reset('code') });
     };
 
     return (
         <AuthLayout title="Sign in with email code" description="Enter your verified email to receive a 6-digit code.">
             <Head title="Email code sign in" />
 
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
+            {status && <div className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">{status}</div>}
 
             <form onSubmit={submitIssue} className="space-y-4">
                 <div className="grid gap-2">
@@ -65,13 +64,15 @@ export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
                             id="otp-code"
                             type="text"
                             inputMode="numeric"
+                            autoComplete="one-time-code"
+                            autoFocus
                             maxLength={6}
                             required
                             value={verifyForm.data.code}
                             onChange={(e) => verifyForm.setData('code', e.target.value)}
                             placeholder="123456"
                         />
-                        <InputError message={verifyForm.errors.code} />
+                        <InputError message={verifyForm.errors.code ?? (verifyForm.errors as Record<string, string>).challenge_id} />
                     </div>
                     <Button type="submit" className="w-full" disabled={verifyForm.processing}>
                         Verify and sign in

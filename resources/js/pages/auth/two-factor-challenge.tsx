@@ -35,6 +35,7 @@ export default function TwoFactorChallenge() {
                             id="totp-code"
                             type="text"
                             inputMode="numeric"
+                            autoComplete="one-time-code"
                             maxLength={6}
                             required
                             autoFocus

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import PublicShellLayout from '@/layouts/public-shell-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
 
@@ -19,9 +20,9 @@ export default function LegalAccept({ documents }: { documents: PendingDocument[
     }
 
     return (
-        <>
+        <PublicShellLayout>
             <Head title="Accept Legal Terms" />
-            <main className="mx-auto max-w-3xl px-6 py-12">
+            <div className="mx-auto max-w-3xl">
                 <h1 className="text-2xl font-semibold tracking-tight">Updated Legal Terms</h1>
                 <p className="text-muted-foreground mt-2 text-sm">
                     Please review and accept the current legal documents to continue using your account.
@@ -33,10 +34,7 @@ export default function LegalAccept({ documents }: { documents: PendingDocument[
                             <h2 className="text-lg font-medium">
                                 {doc.title} <span className="text-muted-foreground text-xs">v{doc.version}</span>
                             </h2>
-                            <div
-                                className="prose prose-sm prose-zinc dark:prose-invert mt-3 max-w-none"
-                                dangerouslySetInnerHTML={{ __html: doc.content }}
-                            />
+                            <div className="rich-text mt-3 text-sm" dangerouslySetInnerHTML={{ __html: doc.content }} />
                         </section>
                     ))}
                 </div>
@@ -46,7 +44,7 @@ export default function LegalAccept({ documents }: { documents: PendingDocument[
                         Accept and continue
                     </Button>
                 </form>
-            </main>
-        </>
+            </div>
+        </PublicShellLayout>
     );
 }

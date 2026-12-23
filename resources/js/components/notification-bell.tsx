@@ -1,33 +1,35 @@
+import { DateTime } from '@/components/date-time';
+import { ErrorNotice } from '@/components/error-notice';
+import { ResourceView } from '@/components/resource-view';
 import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import { apiRequest, type PageMeta } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { type SharedData } from '@/types';
+import { usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface NotificationItem {
     id: string;
     title: string;
     body: string;
     read_at: string | null;
+    created_at: string | null;
 }
 
+const NOTIFICATIONS_PATH = '/api/v1/notifications';
+
 export function NotificationBell() {
+    const { impersonation } = usePage<SharedData>().props;
     const [open, setOpen] = useState(false);
-    const [items, setItems] = useState<NotificationItem[]>([]);
-    const [unread, setUnread] = useState(0);
+    // The API is off during impersonation, so do not offer a panel that can only fail.
+    const notifications = useApiResource<NotificationItem[]>(impersonation?.active ? null : NOTIFICATIONS_PATH);
+    const { run, pending, error } = useApiAction();
     const containerRef = useRef<HTMLDivElement>(null);
-
-    const load = useCallback(async () => {
-        const res = await apiFetch('/api/v1/notifications');
-        if (res.ok) {
-            const json = (await res.json()) as { data: NotificationItem[]; meta: { unread_count: number } };
-            setItems(json.data);
-            setUnread(json.meta.unread_count);
-        }
-    }, []);
-
-    useEffect(() => {
-        void load();
-    }, [load]);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const unread = (notifications.meta as (PageMeta & { unread_count?: number }) | null)?.unread_count ?? 0;
 
     useEffect(() => {
         if (!open) {
@@ -37,6 +39,7 @@ export function NotificationBell() {
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 setOpen(false);
+                buttonRef.current?.focus();
             }
         };
 
@@ -55,51 +58,81 @@ export function NotificationBell() {
         };
     }, [open]);
 
-    async function toggle() {
-        const next = !open;
-        setOpen(next);
-        if (next) {
-            await load();
+    if (impersonation?.active) {
+        return null;
+    }
+
+    function toggle() {
+        setOpen(!open);
+        if (!open) {
+            void notifications.reload();
         }
     }
 
     async function markAllRead() {
-        await apiFetch('/api/v1/notifications/read-all', { method: 'POST' });
-        await load();
+        const result = await run('read-all', () => apiRequest(`${NOTIFICATIONS_PATH}/read-all`, { method: 'POST' }));
+        if (result.ok) {
+            await notifications.reload();
+        }
     }
 
     return (
         <div ref={containerRef} className="relative">
-            <Button type="button" variant="ghost" size="icon" aria-label="Notifications" onClick={toggle}>
+            <Button
+                ref={buttonRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+                aria-expanded={open}
+                onClick={toggle}
+            >
                 <Bell className="h-4 w-4" />
                 {unread > 0 && (
                     <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 rounded-full px-1.5 text-[10px] font-medium">
-                        {unread}
+                        {unread > 99 ? '99+' : unread}
                     </span>
                 )}
             </Button>
 
             {open && (
-                <div className="bg-popover text-popover-foreground absolute right-0 z-50 mt-2 w-80 rounded-lg border p-3 shadow-lg">
+                <section
+                    aria-label="Notifications"
+                    className="bg-popover text-popover-foreground absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border p-3 shadow-lg"
+                >
                     <div className="mb-2 flex items-center justify-between">
-                        <span className="text-sm font-semibold">Notifications</span>
-                        <button type="button" className="text-muted-foreground text-xs hover:underline" onClick={markAllRead}>
-                            Mark all read
-                        </button>
+                        <h2 className="text-sm font-semibold">Notifications</h2>
+                        {unread > 0 && (
+                            <button
+                                type="button"
+                                className="text-muted-foreground text-xs hover:underline disabled:opacity-50"
+                                disabled={pending !== null}
+                                onClick={() => void markAllRead()}
+                            >
+                                Mark all read
+                            </button>
+                        )}
                     </div>
-                    {items.length === 0 ? (
-                        <p className="text-muted-foreground py-4 text-center text-xs">No notifications yet.</p>
-                    ) : (
-                        <ul className="max-h-64 space-y-2 overflow-y-auto">
-                            {items.map((item) => (
-                                <li key={item.id} className="rounded border p-2 text-xs">
-                                    <div className="font-medium">{item.title}</div>
-                                    <div className="text-muted-foreground mt-0.5">{item.body}</div>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                    <ErrorNotice error={error} />
+                    <ResourceView resource={notifications} empty="No notifications yet.">
+                        {(items) => (
+                            <ul className="max-h-80 space-y-2 overflow-y-auto">
+                                {items.map((item) => (
+                                    <li key={item.id} className={cn('rounded border p-2 text-xs', !item.read_at && 'bg-accent')}>
+                                        <p className="font-medium">
+                                            {!item.read_at && <span className="sr-only">Unread: </span>}
+                                            {item.title}
+                                        </p>
+                                        <p className="text-muted-foreground mt-0.5">{item.body}</p>
+                                        <p className="text-muted-foreground mt-1">
+                                            <DateTime value={item.created_at} fallback="" />
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </ResourceView>
+                </section>
             )}
         </div>
     );

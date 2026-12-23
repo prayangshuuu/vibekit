@@ -8,17 +8,17 @@ import { Link, usePage } from '@inertiajs/react';
 const sidebarNavItems: NavItem[] = [
     {
         title: 'Profile',
-        url: '/settings/profile',
+        url: '/account/profile',
         icon: null,
     },
     {
         title: 'Password',
-        url: '/settings/password',
+        url: '/security/password',
         icon: null,
     },
     {
         title: 'Appearance',
-        url: '/settings/appearance',
+        url: '/account/appearance',
         icon: null,
     },
     {
@@ -38,7 +38,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
             <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
                 <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
+                    <nav aria-label="Settings" className="flex flex-col space-y-1 space-x-0">
                         {sidebarNavItems.map((item) => (
                             <Button
                                 key={item.url}
@@ -49,7 +49,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                                     'bg-muted': currentPath === item.url,
                                 })}
                             >
-                                <Link href={item.url} prefetch>
+                                <Link href={item.url} prefetch aria-current={currentPath === item.url ? 'page' : undefined}>
                                     {item.title}
                                 </Link>
                             </Button>

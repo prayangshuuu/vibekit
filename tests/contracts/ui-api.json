@@ -20,7 +20,13 @@
         "path": "/api/v1/me/tokens",
         "request": { "name": "CI token", "abilities": ["profile:read"], "expires_at": "<iso-date>" },
         "status": 201,
-        "response": { "id": "3", "name": "CI token", "abilities": ["profile:read"], "expires_at": "2030-01-01T00:00:00+00:00", "token": "3|plaintext-secret" }
+        "response": {
+            "id": "3",
+            "name": "CI token",
+            "abilities": ["profile:read"],
+            "expires_at": "2030-01-01T00:00:00+00:00",
+            "token": "3|plaintext-secret"
+        }
     },
     "account_deletion": {
         "method": "POST",
@@ -34,7 +40,13 @@
         "path": "/api/v1/webhooks",
         "request": { "url": "https://hooks.example.com/receiver", "subscribed_events": ["ticket.created"] },
         "status": 201,
-        "response": { "id": "5", "url": "https://hooks.example.com/receiver", "subscribed_events": ["ticket.created"], "enabled": true, "signing_secret": "whsec_plaintext" }
+        "response": {
+            "id": "5",
+            "url": "https://hooks.example.com/receiver",
+            "subscribed_events": ["ticket.created"],
+            "enabled": true,
+            "signing_secret": "whsec_plaintext"
+        }
     },
     "ticket_create": {
         "method": "POST",
@@ -56,7 +68,14 @@
         "request": null,
         "status": 200,
         "response": [
-            { "id": "s1", "device": "Desktop", "browser": "Firefox", "ip": "203.0.113.7", "last_active_at": "2030-01-01T00:00:00+00:00", "current": true }
+            {
+                "id": "s1",
+                "device": "Desktop",
+                "browser": "Firefox",
+                "ip": "203.0.113.7",
+                "last_active_at": "2030-01-01T00:00:00+00:00",
+                "current": true
+            }
         ]
     },
     "sign_ins": {
@@ -65,5 +84,26 @@
         "request": null,
         "status": 200,
         "response": [{ "id": "1", "method": "password", "status": "succeeded", "ip": "203.0.113.9", "occurred_at": "2030-01-01T00:00:00+00:00" }]
+    },
+    "profile_update": {
+        "method": "PATCH",
+        "path": "/api/v1/me",
+        "request": { "name": "Ada Lovelace" },
+        "status": 200,
+        "response": { "id": "1", "name": "Ada Lovelace", "email": "ada@example.com" }
+    },
+    "email_change_start": {
+        "method": "POST",
+        "path": "/api/v1/me/email-change",
+        "request": { "email": "new-address@example.com" },
+        "status": 202,
+        "response": { "challenge_id": "7b0c1c1e-3f0c-4f0e-9a53-0d6f3c1d2e4f", "expires_at": "2030-01-01T00:00:00+00:00" }
+    },
+    "password_change": {
+        "method": "POST",
+        "path": "/api/v1/me/password",
+        "request": { "password": "correct-Horse-battery-9", "password_confirmation": "correct-Horse-battery-9", "revoke_other_sessions": true },
+        "status": 204,
+        "response": null
     }
 }

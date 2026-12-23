@@ -1,17 +1,23 @@
+import { ErrorNotice } from '@/components/error-notice';
+import { FormField } from '@/components/form-field';
+import { pagedPath, Pagination } from '@/components/pagination';
+import { ResourceView } from '@/components/resource-view';
+import { StatusBadge } from '@/components/status-badge';
+import { SubmitButton } from '@/components/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import { apiFetch } from '@/lib/api';
-import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import WorkspacePage from '@/layouts/workspace-page';
+import { apiRequest } from '@/lib/api';
+import { humanize } from '@/lib/format';
+import { type FormEvent, useRef, useState } from 'react';
 
 interface AiRunItem {
     id: string;
-    prompt_key?: string;
     model: string;
     status: string;
     cache_hit: boolean;
@@ -21,137 +27,123 @@ interface AiRunItem {
     error_code: string | null;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/dashboard' },
-    { title: 'AI Runs', href: '/ai' },
-];
+const RUNS_PATH = '/api/v1/ai/runs';
+
+const hasActiveRun = (runs: AiRunItem[]) => runs.some((run) => run.status === 'queued' || run.status === 'running');
+
+function newIdempotencyKey(): string {
+    return `ui-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
 
 export default function AiRunsPage() {
-    const [runs, setRuns] = useState<AiRunItem[]>([]);
+    const [page, setPage] = useState(1);
     const [promptKey, setPromptKey] = useState('support.triage');
     const [inputText, setInputText] = useState('');
-    const [error, setError] = useState<string | null>(null);
+    const runs = useApiResource<AiRunItem[]>(pagedPath(RUNS_PATH, page), { pollWhile: hasActiveRun });
+    const { run, pending, error } = useApiAction();
 
-    const load = useCallback(async () => {
-        const res = await apiFetch('/api/v1/ai/runs');
-        if (res.ok) {
-            const json = (await res.json()) as { data: AiRunItem[] };
-            setRuns(json.data);
-        } else {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'AI runs are currently unavailable.');
+    // Resubmitting the same input after a dropped connection must not start and bill a second run.
+    const submission = useRef<{ content: string; key: string } | null>(null);
+
+    async function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        const body = { prompt_key: promptKey, input: inputText };
+        const content = JSON.stringify(body);
+        if (submission.current?.content !== content) {
+            submission.current = { content, key: newIdempotencyKey() };
         }
-    }, []);
+        const { key } = submission.current;
 
-    useEffect(() => {
-        void load();
-    }, [load]);
-
-    async function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        setError(null);
-        const res = await apiFetch('/api/v1/ai/runs', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Idempotency-Key': `ui-${Date.now()}`,
-            },
-            body: JSON.stringify({ prompt_key: promptKey, input: inputText }),
-        });
-
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Failed to submit AI run.');
-            return;
+        const result = await run('submit', () => apiRequest(RUNS_PATH, { method: 'POST', headers: { 'Idempotency-Key': key }, body }));
+        if (result.ok) {
+            submission.current = null;
+            setInputText('');
+            if (page === 1) {
+                await runs.reload();
+            } else {
+                setPage(1);
+            }
         }
-
-        setInputText('');
-        await load();
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="AI Runs" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {error && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                        {error}
-                    </div>
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Run Published Prompt</CardTitle>
-                            <CardDescription>Executes structured JSON runs with token budget enforcement.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="ai-prompt-key">Prompt Key</Label>
-                                    <Input id="ai-prompt-key" value={promptKey} onChange={(e) => setPromptKey(e.target.value)} required />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="ai-input">Input</Label>
-                                    <textarea
-                                        id="ai-input"
-                                        rows={4}
-                                        className="border-input bg-background rounded-md border px-3 py-2 text-sm"
+        <WorkspacePage title="AI Runs" description="Run a published prompt and review its structured output." href="/ai">
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>New run</CardTitle>
+                        <CardDescription>Each run counts towards your daily token budget.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+                            <ErrorNotice error={error} />
+                            <FormField id="ai-prompt-key" label="Prompt Key" error={error?.field('prompt_key')}>
+                                {(control) => (
+                                    <Input {...control} value={promptKey} onChange={(e) => setPromptKey(e.target.value)} maxLength={64} required />
+                                )}
+                            </FormField>
+                            <FormField id="ai-input" label="Input" error={error?.field('input')}>
+                                {(control) => (
+                                    <Textarea
+                                        {...control}
+                                        rows={5}
                                         value={inputText}
                                         onChange={(e) => setInputText(e.target.value)}
+                                        maxLength={8000}
                                         required
                                     />
-                                </div>
-                                <Button type="submit" className="w-full">
-                                    Submit Run
-                                </Button>
-                            </form>
-                        </CardContent>
-                    </Card>
+                                )}
+                            </FormField>
+                            <SubmitButton pending={pending !== null} className="w-full">
+                                Submit run
+                            </SubmitButton>
+                        </form>
+                    </CardContent>
+                </Card>
 
-                    <Card className="lg:col-span-2">
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>Recent Runs</CardTitle>
-                                <CardDescription>Structured outputs and token metering.</CardDescription>
-                            </div>
-                            <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-                                Refresh
-                            </Button>
-                        </CardHeader>
-                        <CardContent>
-                            {runs.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">No AI runs yet.</p>
-                            ) : (
+                <Card className="lg:col-span-2">
+                    <CardHeader className="flex flex-row items-start justify-between gap-4">
+                        <div className="space-y-1.5">
+                            <CardTitle>Recent runs</CardTitle>
+                            <CardDescription>Active runs refresh automatically.</CardDescription>
+                        </div>
+                        <Button type="button" variant="outline" size="sm" disabled={runs.loading} onClick={() => void runs.reload()}>
+                            Refresh
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <ResourceView resource={runs} empty="No AI runs yet. Submit your first one.">
+                            {(items) => (
                                 <ul className="space-y-3">
-                                    {runs.map((r) => (
-                                        <li key={r.id} className="rounded-md border p-3 text-sm">
-                                            <div className="flex items-center justify-between">
+                                    {items.map((item) => (
+                                        <li key={item.id} className="rounded-md border p-3 text-sm">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <span className="font-medium">
-                                                    Run #{r.id} · {r.model}
+                                                    Run #{item.id} <span className="text-muted-foreground font-normal">· {item.model}</span>
                                                 </span>
                                                 <div className="flex gap-2">
-                                                    {r.cache_hit && <Badge variant="secondary">cache</Badge>}
-                                                    <Badge>{r.status}</Badge>
+                                                    {item.cache_hit && <Badge variant="secondary">Cached</Badge>}
+                                                    <StatusBadge status={item.status} />
                                                 </div>
                                             </div>
-                                            <div className="text-muted-foreground mt-1 text-xs">
-                                                Tokens: {r.input_tokens} in / {r.output_tokens} out
-                                                {r.error_code ? ` · Error: ${r.error_code}` : ''}
-                                            </div>
-                                            {r.result && (
+                                            <p className="text-muted-foreground mt-1 text-xs">
+                                                Tokens: {item.input_tokens ?? 0} in / {item.output_tokens ?? 0} out
+                                                {item.error_code && ` · ${humanize(item.error_code)}`}
+                                            </p>
+                                            {item.result && (
                                                 <pre className="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs">
-                                                    {JSON.stringify(r.result, null, 2)}
+                                                    {JSON.stringify(item.result, null, 2)}
                                                 </pre>
                                             )}
                                         </li>
                                     ))}
                                 </ul>
                             )}
-                        </CardContent>
-                    </Card>
-                </div>
+                        </ResourceView>
+                        <Pagination meta={runs.meta} label="AI runs" onChange={setPage} />
+                    </CardContent>
+                </Card>
             </div>
-        </AppLayout>
+        </WorkspacePage>
     );
 }

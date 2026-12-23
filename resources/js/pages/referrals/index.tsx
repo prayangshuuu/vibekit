@@ -1,13 +1,19 @@
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/copy-button';
+import { DateTime } from '@/components/date-time';
+import { ErrorNotice } from '@/components/error-notice';
+import { FormField } from '@/components/form-field';
+import { pagedPath, Pagination } from '@/components/pagination';
+import { ResourceView } from '@/components/resource-view';
+import { StatusBadge } from '@/components/status-badge';
+import { SubmitButton } from '@/components/submit-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import { apiFetch } from '@/lib/api';
-import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import WorkspacePage from '@/layouts/workspace-page';
+import { apiRequest } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { type FormEvent, useState } from 'react';
 
 interface ReferralSummary {
     code: string;
@@ -25,120 +31,119 @@ interface InviteItem {
     expires_at: string;
 }
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/dashboard' },
-    { title: 'Referrals', href: '/referrals' },
-];
+const INVITES_PATH = '/api/v1/referrals/invites';
 
 export default function ReferralsPage() {
-    const [summary, setSummary] = useState<ReferralSummary | null>(null);
-    const [invites, setInvites] = useState<InviteItem[]>([]);
+    const [page, setPage] = useState(1);
     const [email, setEmail] = useState('');
-    const [error, setError] = useState<string | null>(null);
+    const summary = useApiResource<ReferralSummary>('/api/v1/referrals/me');
+    const unavailable = summary.error?.code === 'feature_disabled';
+    const invites = useApiResource<InviteItem[]>(summary.data ? pagedPath(INVITES_PATH, page) : null);
+    const { run, pending, error } = useApiAction();
 
-    const load = useCallback(async () => {
-        const [meRes, invRes] = await Promise.all([apiFetch('/api/v1/referrals/me'), apiFetch('/api/v1/referrals/invites')]);
-        if (meRes.ok) {
-            const json = (await meRes.json()) as { data: ReferralSummary };
-            setSummary(json.data);
-        } else {
-            const err = (await meRes.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Referrals are currently unavailable.');
+    async function handleInvite(event: FormEvent) {
+        event.preventDefault();
+        const result = await run('invite', () => apiRequest(INVITES_PATH, { method: 'POST', body: { email } }));
+        if (result.ok) {
+            // The API does not reveal whether an address is eligible, so neither does this message.
+            toast('Request received. If this address can be invited, an email is on its way.', 'success');
+            setEmail('');
+            await invites.reload();
         }
-        if (invRes.ok) {
-            const json = (await invRes.json()) as { data: InviteItem[] };
-            setInvites(json.data);
-        }
-    }, []);
-
-    useEffect(() => {
-        void load();
-    }, [load]);
-
-    async function handleInvite(e: FormEvent) {
-        e.preventDefault();
-        setError(null);
-        const res = await apiFetch('/api/v1/referrals/invites', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
-        });
-
-        if (!res.ok) {
-            const err = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-            setError(err?.error?.message ?? 'Failed to send invite.');
-            return;
-        }
-
-        setEmail('');
-        await load();
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Referrals" />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {error && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                        {error}
-                    </div>
-                )}
+        <WorkspacePage title="Referrals" description="Share your link and track who joins." href="/referrals">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Your referral link</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ResourceView resource={summary}>
+                        {(data) => (
+                            <div className="space-y-4">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <code className="bg-muted min-w-0 rounded px-3 py-2 font-mono text-sm break-all">{data.url}</code>
+                                    <CopyButton value={data.url} label="Copy link" />
+                                </div>
+                                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                                    {(
+                                        [
+                                            ['Clicks', data.clicks],
+                                            ['Sign-ups', data.signups],
+                                            ['Qualified', data.qualified],
+                                            ['Rewarded', data.rewarded],
+                                        ] as const
+                                    ).map(([label, value]) => (
+                                        <div key={label} className="flex items-baseline gap-2">
+                                            <dt className="text-muted-foreground">{label}:</dt>
+                                            <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </div>
+                        )}
+                    </ResourceView>
+                </CardContent>
+            </Card>
 
-                {summary && (
+            {!unavailable && summary.data && (
+                <div className="grid items-start gap-6 lg:grid-cols-3">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Your Referral Code: {summary.code}</CardTitle>
-                            <CardDescription>
-                                Share link: <code className="font-mono">{summary.url}</code> · Clicks: {summary.clicks} · Sign-ups: {summary.signups}
-                            </CardDescription>
-                        </CardHeader>
-                    </Card>
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Send Email Invite</CardTitle>
-                            <CardDescription>Invite a teammate or friend.</CardDescription>
+                            <CardTitle>Invite by email</CardTitle>
+                            <CardDescription>We will send your referral link for you.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <form onSubmit={handleInvite} className="space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="invite-email">Email</Label>
-                                    <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                                </div>
-                                <Button type="submit" className="w-full">
-                                    Send Invite
-                                </Button>
+                            <form onSubmit={(event) => void handleInvite(event)} className="space-y-4">
+                                <ErrorNotice error={error} />
+                                <FormField id="invite-email" label="Email" error={error?.field('email')}>
+                                    {(control) => (
+                                        <Input
+                                            {...control}
+                                            type="email"
+                                            maxLength={255}
+                                            required
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                        />
+                                    )}
+                                </FormField>
+                                <SubmitButton pending={pending !== null} className="w-full">
+                                    Send invite
+                                </SubmitButton>
                             </form>
                         </CardContent>
                     </Card>
 
                     <Card className="lg:col-span-2">
                         <CardHeader>
-                            <CardTitle>Sent Invites</CardTitle>
-                            <CardDescription>Email addresses are masked for privacy.</CardDescription>
+                            <CardTitle>Sent invites</CardTitle>
+                            <CardDescription>Addresses are partly hidden for privacy.</CardDescription>
                         </CardHeader>
-                        <CardContent>
-                            {invites.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">No invites sent yet.</p>
-                            ) : (
-                                <ul className="divide-y rounded-md border">
-                                    {invites.map((inv) => (
-                                        <li key={inv.id} className="flex items-center justify-between p-3 text-sm">
-                                            <div>
-                                                <div className="font-medium">{inv.email_masked}</div>
-                                                <div className="text-muted-foreground text-xs">Expires: {inv.expires_at}</div>
-                                            </div>
-                                            <Badge>{inv.status}</Badge>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                        <CardContent className="space-y-4">
+                            <ResourceView resource={invites} empty="No invites sent yet.">
+                                {(items) => (
+                                    <ul className="divide-y rounded-md border">
+                                        {items.map((invite) => (
+                                            <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                                                <div>
+                                                    <p className="font-medium break-all">{invite.email_masked}</p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        Expires: <DateTime value={invite.expires_at} />
+                                                    </p>
+                                                </div>
+                                                <StatusBadge status={invite.status} />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </ResourceView>
+                            <Pagination meta={invites.meta} label="Invites" onChange={setPage} />
                         </CardContent>
                     </Card>
                 </div>
-            </div>
-        </AppLayout>
+            )}
+        </WorkspacePage>
     );
 }

@@ -1,59 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export type Appearance = 'light' | 'dark' | 'system';
 
-const prefersDark = () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+const listeners = new Set<() => void>();
 
-const applyTheme = (appearance: Appearance) => {
-    if (typeof document === 'undefined') {
-        return;
-    }
+const darkQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null);
 
-    const isDark = appearance === 'dark' || (appearance === 'system' && prefersDark());
+function readAppearance(): Appearance {
+    const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem('appearance');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+}
 
-    document.documentElement.classList.toggle('dark', isDark);
-};
+function readIsDark(): boolean {
+    const appearance = readAppearance();
+    return appearance === 'dark' || (appearance === 'system' && (darkQuery()?.matches ?? false));
+}
 
-const getMediaQuery = () => (typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null);
-
-const handleSystemThemeChange = () => {
-    if (typeof localStorage === 'undefined') {
-        return;
-    }
-
-    const currentAppearance = localStorage.getItem('appearance') as Appearance;
-    applyTheme(currentAppearance || 'system');
-};
+function applyTheme() {
+    document.documentElement.classList.toggle('dark', readIsDark());
+    listeners.forEach((listener) => listener());
+}
 
 export function initializeTheme() {
     if (typeof window === 'undefined') {
         return;
     }
 
-    const savedAppearance = (localStorage.getItem('appearance') as Appearance) || 'system';
-
-    applyTheme(savedAppearance);
-
-    // Add the event listener for system theme changes...
-    getMediaQuery()?.addEventListener('change', handleSystemThemeChange);
+    applyTheme();
+    darkQuery()?.addEventListener('change', applyTheme);
 }
 
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+function updateAppearance(mode: Appearance) {
+    localStorage.setItem('appearance', mode);
+    applyTheme();
+}
+
+/** Shared by every theme control, so they always agree on the current theme. */
 export function useAppearance() {
-    const [appearance, setAppearance] = useState<Appearance>('system');
+    const appearance = useSyncExternalStore(subscribe, readAppearance, () => 'system' as Appearance);
+    const isDark = useSyncExternalStore(subscribe, readIsDark, () => false);
 
-    const updateAppearance = (mode: Appearance) => {
-        setAppearance(mode);
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('appearance', mode);
-        }
-        applyTheme(mode);
-    };
-
-    useEffect(() => {
-        const savedAppearance = (typeof localStorage !== 'undefined' ? (localStorage.getItem('appearance') as Appearance | null) : null) || 'system';
-        setAppearance(savedAppearance);
-        applyTheme(savedAppearance);
-    }, []);
-
-    return { appearance, updateAppearance };
+    return { appearance, isDark, updateAppearance };
 }

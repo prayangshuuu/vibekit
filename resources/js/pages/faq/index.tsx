@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import PublicShellLayout from '@/layouts/public-shell-layout';
 import { Head, router } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import { FormEvent, useState } from 'react';
@@ -42,9 +43,9 @@ export default function FaqIndex({ query, activeCategory, categories, items }: F
     }
 
     return (
-        <>
+        <PublicShellLayout>
             <Head title="Frequently Asked Questions" />
-            <main className="mx-auto max-w-4xl px-6 py-12">
+            <div className="mx-auto max-w-4xl">
                 <h1 className="text-3xl font-semibold tracking-tight">Frequently Asked Questions</h1>
                 <p className="text-muted-foreground mt-2 text-sm">Search answers across published help topics.</p>
 
@@ -61,7 +62,13 @@ export default function FaqIndex({ query, activeCategory, categories, items }: F
 
                 {categories.length > 0 && (
                     <div className="mt-4 flex flex-wrap gap-2">
-                        <Button type="button" size="sm" variant={activeCategory === '' ? 'default' : 'outline'} onClick={() => selectCategory('')}>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={activeCategory === '' ? 'default' : 'outline'}
+                            aria-pressed={activeCategory === ''}
+                            onClick={() => selectCategory('')}
+                        >
                             All
                         </Button>
                         {categories.map((cat) => (
@@ -70,6 +77,7 @@ export default function FaqIndex({ query, activeCategory, categories, items }: F
                                 type="button"
                                 size="sm"
                                 variant={activeCategory === cat.slug ? 'default' : 'outline'}
+                                aria-pressed={activeCategory === cat.slug}
                                 onClick={() => selectCategory(cat.slug)}
                             >
                                 {cat.name}
@@ -98,14 +106,14 @@ export default function FaqIndex({ query, activeCategory, categories, items }: F
                                         className="focus-visible:ring-ring flex w-full items-center justify-between text-left font-medium focus:outline-none focus-visible:ring-2"
                                     >
                                         <span>{item.question}</span>
-                                        <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                                        <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                                     </button>
                                     {isOpen && (
                                         <div
                                             id={panelId}
                                             role="region"
                                             aria-labelledby={buttonId}
-                                            className="prose prose-sm prose-zinc dark:prose-invert mt-3 max-w-none"
+                                            className="rich-text mt-3 text-sm"
                                             dangerouslySetInnerHTML={{ __html: item.answer_html }}
                                         />
                                     )}
@@ -114,7 +122,7 @@ export default function FaqIndex({ query, activeCategory, categories, items }: F
                         })
                     )}
                 </div>
-            </main>
-        </>
+            </div>
+        </PublicShellLayout>
     );
 }
