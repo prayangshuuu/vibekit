@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -39,6 +40,14 @@ class KbDocument extends Model
     public function revisions(): HasMany
     {
         return $this->hasMany(KbDocumentRevision::class, 'document_id');
+    }
+
+    /**
+     * @return HasOne<KbDocumentRevision, $this>
+     */
+    public function latestRevision(): HasOne
+    {
+        return $this->hasOne(KbDocumentRevision::class, 'document_id')->latestOfMany();
     }
 
     /**

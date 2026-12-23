@@ -141,6 +141,8 @@ class KbIngestionService
 
                 KbDocument::query()
                     ->whereKey($revision->document_id)
+                    // A slow or retried older revision must not replace a newer one.
+                    ->where(fn ($q) => $q->whereNull('active_revision_id')->orWhere('active_revision_id', '<', $revision->id))
                     ->update(['active_revision_id' => $revision->id]);
             });
 

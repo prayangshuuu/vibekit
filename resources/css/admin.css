@@ -353,3 +353,49 @@ a.vk-row:is(:hover, :focus-visible) {
 html:not(.dark) .vk-dark-only {
     display: none;
 }
+
+/* Ticket conversation and version history */
+.vk-thread {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.vk-message {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--vk-border);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.vk-message-staff {
+    background: var(--vk-sidebar);
+}
+
+.vk-message-internal {
+    border-style: dashed;
+}
+
+.vk-message header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.vk-message time {
+    margin-inline-start: auto;
+    font-size: 0.75rem;
+    color: var(--vk-muted);
+}
+
+.vk-message p {
+    margin-top: 0.5rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.vk-message a {
+    display: inline-block;
+    margin-top: 0.5rem;
+    text-decoration: underline;
+}

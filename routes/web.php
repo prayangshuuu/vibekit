@@ -18,6 +18,8 @@ use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RequireSudo;
+use App\Services\AiPromptService;
+use App\Services\RuntimeSettingsService;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Route;
@@ -117,7 +119,9 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
         Route::get('/developer/tokens', fn () => Inertia::render('developer/tokens'))->name('developer.tokens');
         Route::get('/developer/webhooks', fn () => Inertia::render('developer/webhooks'))->name('developer.webhooks');
         Route::get('/referrals', fn () => Inertia::render('referrals/index'))->name('referrals.index');
-        Route::get('/ai', fn () => Inertia::render('ai/index'))->name('ai.index');
+        Route::get('/ai', fn (AiPromptService $prompts, RuntimeSettingsService $settings) => Inertia::render('ai/index', [
+            'prompts' => $settings->flag('flag_ai_enabled') ? $prompts->available() : [],
+        ]))->name('ai.index');
         Route::get('/security/account', fn () => Inertia::render('security/account'))->name('security.account');
     });
 });

@@ -40,7 +40,6 @@ class AdminAppSettingsTest extends TestCase
 
         // Livewire's test requests carry no session, unlike real ones.
         $this->app->rebinding('request', fn ($app, Request $request) => $request->setLaravelSession($app['session.store']));
-        session()->put('sudo_at', now()->toIso8601String());
     }
 
     /**
@@ -61,13 +60,6 @@ class AdminAppSettingsTest extends TestCase
             $this->assertSame($value, $this->settings->flag($flag));
             $this->assertDatabaseHas('audit_events', ['action' => 'settings.updated', 'subject_id' => $flag, 'actor_id' => $this->admin->id, 'reason' => 'Test']);
         }
-    }
-
-    public function test_changes_need_a_confirmed_identity(): void
-    {
-        session()->forget('sudo_at');
-
-        Livewire::test(AppSettings::class)->mountAction('maintenance')->assertRedirect('/sudo');
     }
 
     public function test_ai_needs_a_key_and_keeps_the_saved_one(): void

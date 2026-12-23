@@ -41,43 +41,10 @@ class AdminPanelActionsTest extends TestCase
         $this->app->rebinding('request', fn ($app, Request $request) => $request->setLaravelSession($app['session.store']));
     }
 
-    private function confirmIdentity(): void
-    {
-        session()->put('sudo_at', now()->toIso8601String());
-    }
-
-    public function test_account_changes_ask_for_identity_first(): void
-    {
-        $user = User::factory()->create();
-
-        Livewire::test(ListUsers::class)
-            ->mountAction(TestAction::make('suspend')->table($user))
-            ->assertRedirect('/sudo');
-
-        $this->assertSame('active', $user->fresh()->status);
-        $this->assertStringEndsWith('/admin/users', session('url.intended'));
-    }
-
-    public function test_identity_that_expires_while_the_dialog_is_open_stops_the_change(): void
-    {
-        $user = User::factory()->create();
-        $this->confirmIdentity();
-        $page = Livewire::test(ListUsers::class)
-            ->mountAction(TestAction::make('suspend')->table($user))
-            ->setActionData(['reason' => 'Abuse report']);
-
-        $this->travel(11)->minutes();
-        $page->callMountedAction()->assertRedirect('/sudo');
-
-        $this->assertSame('active', $user->fresh()->status);
-    }
-
     public function test_account_changes_need_a_reason_and_are_audited(): void
     {
         $user = User::factory()->create();
         $revision = (int) $user->auth_revision;
-        $this->confirmIdentity();
-
         Livewire::test(ListUsers::class)
             ->callAction(TestAction::make('suspend')->table($user), ['reason' => ''])
             ->assertHasActionErrors(['reason' => 'required']);
@@ -104,8 +71,6 @@ class AdminPanelActionsTest extends TestCase
 
     public function test_admins_cannot_suspend_or_demote_themselves(): void
     {
-        $this->confirmIdentity();
-
         Livewire::test(ListUsers::class)
             ->assertActionHidden(TestAction::make('suspend')->table($this->admin))
             ->assertActionHidden(TestAction::make('change_role')->table($this->admin));
@@ -134,8 +99,6 @@ class AdminPanelActionsTest extends TestCase
             'source' => 'code',
             'status' => 'signed_up',
         ]);
-        $this->confirmIdentity();
-
         Livewire::test(ListReferralConversions::class)
             ->sortTable('created_at')
             ->assertActionHidden(TestAction::make('reward')->table($conversion))

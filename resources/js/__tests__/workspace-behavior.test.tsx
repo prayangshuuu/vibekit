@@ -212,7 +212,7 @@ test('active AI runs refresh until they finish', async () => {
     vi.useFakeTimers();
     let status = 'running';
     routes['GET /api/v1/ai/runs'] = () => ok([{ id: '7', model: 'gemini-test', status, cache_hit: false, result: null, error_code: null }]);
-    render(<AiRunsPage />);
+    render(<AiRunsPage prompts={[{ key: 'support.triage', name: 'Support triage' }]} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByText('Running')).toBeTruthy();
 
@@ -234,7 +234,7 @@ test('resubmitting the same AI input reuses its idempotency key', async () => {
         return ok({ id: '7' });
     };
     fetchMock.mockImplementation(async (input: string, init: RequestInit = {}) => routes[`${init.method ?? 'GET'} ${input}`](init));
-    render(<AiRunsPage />);
+    render(<AiRunsPage prompts={[{ key: 'support.triage', name: 'Support triage' }]} />);
 
     const input = screen.getByLabelText('Input');
     const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit run' }));

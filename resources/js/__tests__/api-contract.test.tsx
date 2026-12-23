@@ -70,8 +70,8 @@ function submitFormOf(label: string | RegExp) {
 }
 
 test('AI page submits the payload the API accepts', async () => {
-    render(<AiRunsPage />);
-    fill('Prompt Key', contracts.ai_run_create.request.prompt_key);
+    render(<AiRunsPage prompts={[{ key: contracts.ai_run_create.request.prompt_key, name: 'Support triage' }]} />);
+    fill('Prompt', contracts.ai_run_create.request.prompt_key);
     fill('Input', contracts.ai_run_create.request.input);
     submitFormOf('Input');
     expect(await sentBody(contracts.ai_run_create)).toEqual(contracts.ai_run_create.request);

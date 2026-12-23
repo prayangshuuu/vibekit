@@ -7,7 +7,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useApiAction } from '@/hooks/use-api-action';
 import { useApiResource } from '@/hooks/use-api-resource';
@@ -35,9 +35,14 @@ function newIdempotencyKey(): string {
     return `ui-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
-export default function AiRunsPage() {
+interface Prompt {
+    key: string;
+    name: string;
+}
+
+export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
     const [page, setPage] = useState(1);
-    const [promptKey, setPromptKey] = useState('support.triage');
+    const [promptKey, setPromptKey] = useState(prompts[0]?.key ?? '');
     const [inputText, setInputText] = useState('');
     const runs = useApiResource<AiRunItem[]>(pagedPath(RUNS_PATH, page), { pollWhile: hasActiveRun });
     const { run, pending, error } = useApiAction();
@@ -75,29 +80,41 @@ export default function AiRunsPage() {
                         <CardDescription>Each run counts towards your daily token budget.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-                            <ErrorNotice error={error} />
-                            <FormField id="ai-prompt-key" label="Prompt Key" error={error?.field('prompt_key')}>
-                                {(control) => (
-                                    <Input {...control} value={promptKey} onChange={(e) => setPromptKey(e.target.value)} maxLength={64} required />
-                                )}
-                            </FormField>
-                            <FormField id="ai-input" label="Input" error={error?.field('input')}>
-                                {(control) => (
-                                    <Textarea
-                                        {...control}
-                                        rows={5}
-                                        value={inputText}
-                                        onChange={(e) => setInputText(e.target.value)}
-                                        maxLength={8000}
-                                        required
-                                    />
-                                )}
-                            </FormField>
-                            <SubmitButton pending={pending !== null} className="w-full">
-                                Submit run
-                            </SubmitButton>
-                        </form>
+                        {prompts.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                AI is not available yet. An administrator has to switch it on and publish a prompt.
+                            </p>
+                        ) : (
+                            <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+                                <ErrorNotice error={error} />
+                                <FormField id="ai-prompt-key" label="Prompt" error={error?.field('prompt_key')}>
+                                    {(control) => (
+                                        <NativeSelect {...control} value={promptKey} onChange={(e) => setPromptKey(e.target.value)} required>
+                                            {prompts.map((prompt) => (
+                                                <option key={prompt.key} value={prompt.key}>
+                                                    {prompt.name}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                    )}
+                                </FormField>
+                                <FormField id="ai-input" label="Input" error={error?.field('input')}>
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={5}
+                                            value={inputText}
+                                            onChange={(e) => setInputText(e.target.value)}
+                                            maxLength={8000}
+                                            required
+                                        />
+                                    )}
+                                </FormField>
+                                <SubmitButton pending={pending !== null} className="w-full">
+                                    Submit run
+                                </SubmitButton>
+                            </form>
+                        )}
                     </CardContent>
                 </Card>
 

@@ -2,21 +2,24 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Actions\ServiceAction;
 use App\Filament\Resources\SupportTicketResource\Pages\ListSupportTickets;
+use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\TicketService;
 use BackedEnum;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
-use Filament\Infolists\Components\TextEntry;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 
 class SupportTicketResource extends Resource
@@ -47,19 +50,6 @@ class SupportTicketResource extends Resource
                     'urgent' => 'Urgent',
                 ])
                 ->required(),
-        ]);
-    }
-
-    public static function infolist(Schema $schema): Schema
-    {
-        return $schema->components([
-            TextEntry::make('id'),
-            TextEntry::make('subject'),
-            TextEntry::make('user.email')->label('Requester'),
-            TextEntry::make('status')->badge(),
-            TextEntry::make('priority')->badge(),
-            TextEntry::make('last_reply_at')->dateTime(),
-            TextEntry::make('created_at')->dateTime(),
         ]);
     }
 
@@ -102,7 +92,22 @@ class SupportTicketResource extends Resource
                 ]),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ServiceAction::make('conversation', fn (User $admin, SupportTicket $record, array $data): SupportMessage => app(TicketService::class)
+                    ->reply($admin, $record, (string) $data['body'], (bool) $data['is_internal']))
+                    ->label('Open')
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->slideOver()
+                    ->modalHeading(fn (SupportTicket $record): string => $record->subject)
+                    ->modalDescription(fn (SupportTicket $record): string => 'From '.($record->user->email ?? 'a deleted user'))
+                    ->modalContent(fn (SupportTicket $record): View => view('filament.ticket-conversation', [
+                        'messages' => $record->messages()->with(['sender', 'uploads'])->orderBy('id')->get(),
+                        'requesterId' => $record->user_id,
+                    ]))
+                    ->schema([
+                        Textarea::make('body')->label('Reply')->required()->maxLength(10000)->rows(5),
+                        Toggle::make('is_internal')->label('Internal note')->helperText('Only admins see internal notes. The user is not notified.'),
+                    ])
+                    ->modalSubmitActionLabel('Send'),
                 EditAction::make()->using(function (SupportTicket $record, array $data): SupportTicket {
                     /** @var User $admin */
                     $admin = auth()->user();
@@ -110,6 +115,7 @@ class SupportTicketResource extends Resource
                     return app(TicketService::class)->adminUpdate($admin, $record, (string) $data['status'], (string) $data['priority'], null);
                 }),
             ])
+            ->recordAction('conversation')
             ->defaultSort('id', 'desc');
     }
 
