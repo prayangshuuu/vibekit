@@ -2,6 +2,7 @@ import '../css/app.css';
 
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
+import { type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 import { ErrorBoundary } from './components/error-boundary';
@@ -17,7 +18,8 @@ let appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
-    resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
+    resolve: async (name) =>
+        (await resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx'))).default,
     setup({ el, App, props }) {
         appName = (props.initialPage.props as Partial<SharedData>).branding?.name ?? appName;
         const root = createRoot(el);
@@ -33,11 +35,11 @@ createInertiaApp({
     },
 });
 
-router.on('invalid', (event) => {
-    const { status, request } = event.detail.response;
-    const url = new URL((request as XMLHttpRequest).responseURL || window.location.href);
+router.on('httpException', (event) => {
+    const { status, headers } = event.detail.response;
+    const path = headers['x-response-path'] ?? window.location.pathname;
 
-    if (url.origin === window.location.origin && handleInvalidResponse(status, url.pathname, (target) => window.location.assign(target))) {
+    if (handleInvalidResponse(status, path, (target) => window.location.assign(target))) {
         event.preventDefault();
     }
 });
