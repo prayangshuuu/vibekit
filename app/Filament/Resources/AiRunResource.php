@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\Module;
+use App\Filament\Concerns\BelongsToModule;
 use App\Filament\Resources\AiRunResource\Pages\ListAiRuns;
 use App\Models\AiRun;
 use BackedEnum;
@@ -19,6 +21,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class AiRunResource extends Resource
 {
+    use BelongsToModule;
+
     protected static ?string $model = AiRun::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
@@ -43,6 +47,11 @@ class AiRunResource extends Resource
             TextEntry::make('error_code'),
             TextEntry::make('created_at')->dateTime(),
         ]);
+    }
+
+    protected static function module(): Module
+    {
+        return Module::Ai;
     }
 
     public static function table(Table $table): Table

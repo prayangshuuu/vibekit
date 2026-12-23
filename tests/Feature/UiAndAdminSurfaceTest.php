@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\UserTotpCredential;
+use App\Services\RuntimeSettingsService;
 use App\Services\TotpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -15,6 +16,18 @@ use Tests\TestCase;
 class UiAndAdminSurfaceTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Pages of a module only exist while it is on.
+        app(RuntimeSettingsService::class)->update(
+            ['gemini_api_key' => 'key', 'flag_referrals_enabled' => true, 'flag_ai_enabled' => true],
+            User::factory()->create(['role' => UserRole::Admin->value]),
+            'Test',
+        );
+    }
 
     public function test_user_workspace_inertia_pages_render_for_verified_users(): void
     {

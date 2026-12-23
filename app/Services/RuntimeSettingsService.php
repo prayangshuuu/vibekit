@@ -15,7 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class RuntimeSettingsService
 {
-    private const CACHE_KEY_SNAPSHOT = 'vibekit.runtime_settings.snapshot';
+    private const CACHE_KEY_SNAPSHOT = 'vibekit.runtime_settings.encrypted_snapshot';
+
+    /** Earlier releases cached decrypted secrets here, with no expiry. */
+    private const LEGACY_CACHE_KEY_SNAPSHOT = 'vibekit.runtime_settings.snapshot';
 
     private const CACHE_KEY_REVISION = 'vibekit.runtime_settings.revision';
 
@@ -149,8 +152,13 @@ class RuntimeSettingsService
             return;
         }
 
-        /** @var array<string, mixed> $snapshot */
-        $snapshot = Cache::rememberForever(self::CACHE_KEY_SNAPSHOT.'.'.$current, function (): array {
+        // Secrets are cached as ciphertext and only decrypted in memory, so the cache never holds a usable key.
+        /** @var array<string, mixed> $values */
+        $values = Cache::remember(self::CACHE_KEY_SNAPSHOT.'.'.$current, now()->addDay(), function () use ($current): array {
+            for ($revision = 0; $revision <= $current; $revision++) {
+                Cache::forget(self::LEGACY_CACHE_KEY_SNAPSHOT.'.'.$revision);
+            }
+
             $values = [];
             foreach (AppSetting::query()->get() as $row) {
                 if (! array_key_exists($row->key, self::SCHEMA)) {
@@ -159,16 +167,7 @@ class RuntimeSettingsService
 
                 $spec = self::SCHEMA[$row->key];
                 if ($spec['secret']) {
-                    if (is_string($row->value_ciphertext) && $row->value_ciphertext !== '') {
-                        try {
-                            $values[$row->key] = Crypt::decryptString($row->value_ciphertext);
-                        } catch (DecryptException) {
-                            // Fail closed on decryption error: omit secret value so dependent features deny.
-                            $values[$row->key] = null;
-                        }
-                    } else {
-                        $values[$row->key] = null;
-                    }
+                    $values[$row->key] = $row->value_ciphertext;
                 } else {
                     $json = $row->value_jsonb;
                     $values[$row->key] = is_array($json) ? ($json['v'] ?? null) : null;
@@ -178,7 +177,20 @@ class RuntimeSettingsService
             return $values;
         });
 
-        $this->inMemoryValues = $snapshot;
+        foreach ($values as $key => $value) {
+            if (! self::SCHEMA[$key]['secret']) {
+                continue;
+            }
+
+            try {
+                $values[$key] = is_string($value) && $value !== '' ? Crypt::decryptString($value) : null;
+            } catch (DecryptException) {
+                // Fail closed on decryption error: omit secret value so dependent features deny.
+                $values[$key] = null;
+            }
+        }
+
+        $this->inMemoryValues = $values;
         $this->loadedRevision = $current;
     }
 

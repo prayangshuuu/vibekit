@@ -40,7 +40,6 @@ class AdminAppSettingsTest extends TestCase
 
         // Livewire's test requests carry no session, unlike real ones.
         $this->app->rebinding('request', fn ($app, Request $request) => $request->setLaravelSession($app['session.store']));
-        session()->put('sudo_at', now()->toIso8601String());
     }
 
     /**
@@ -61,13 +60,6 @@ class AdminAppSettingsTest extends TestCase
             $this->assertSame($value, $this->settings->flag($flag));
             $this->assertDatabaseHas('audit_events', ['action' => 'settings.updated', 'subject_id' => $flag, 'actor_id' => $this->admin->id, 'reason' => 'Test']);
         }
-    }
-
-    public function test_changes_need_a_confirmed_identity(): void
-    {
-        session()->forget('sudo_at');
-
-        Livewire::test(AppSettings::class)->mountAction('maintenance')->assertRedirect('/sudo');
     }
 
     public function test_ai_needs_a_key_and_keeps_the_saved_one(): void
@@ -98,8 +90,8 @@ class AdminAppSettingsTest extends TestCase
         Auth::guard('web')->logout();
         $input = ['name' => 'New', 'email' => 'new@example.com', 'password' => 'a-Long-passw0rd!', 'password_confirmation' => 'a-Long-passw0rd!'];
 
-        $this->get('/register')->assertInertia(fn (AssertableInertia $p) => $p->where('registrationsOpen', false));
-        $this->post('/register', $input)->assertSessionHasErrors('email');
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', $input)->assertNotFound();
         $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
 
         $this->settings->set('flag_registrations_enabled', true, $this->admin, 'Test', sudoConfirmed: true);

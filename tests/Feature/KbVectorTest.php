@@ -192,6 +192,11 @@ class KbVectorTest extends TestCase
             }
         });
 
+        // Every permitted chunk is found (two match, one is a poor match), so asking for three needs no exact scan.
+        DB::enableQueryLog();
+        $this->assertCount(2, app(KbRetrievalService::class)->retrieve($owner, 'Find matching docs', topK: 3));
+        $this->assertStringNotContainsString('enable_indexscan', implode(' ', array_column(DB::getQueryLog(), 'query')));
+
         $results = app(KbRetrievalService::class)->retrieve($owner, 'Find matching docs');
         $titles = array_column($results, 'title');
 

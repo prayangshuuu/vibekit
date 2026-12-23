@@ -29,7 +29,7 @@ export function ErrorNotice({ error, onRetry }: ErrorNoticeProps) {
             className={
                 needsSudo
                     ? 'bg-muted/50 flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm'
-                    : 'flex flex-wrap items-center gap-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
+                    : 'border-danger/30 bg-danger/10 text-danger flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm'
             }
         >
             <Icon className="size-4 shrink-0" aria-hidden />

@@ -14,7 +14,8 @@ interface PublicShellLayoutProps {
 }
 
 export default function PublicShellLayout({ children }: PublicShellLayoutProps) {
-    const { branding } = usePage<SharedData>().props;
+    const { branding, name } = usePage<SharedData>().props;
+    const appName = branding?.name || name;
     const { isDark, updateAppearance } = useAppearance();
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -33,7 +34,7 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                         <div className="flex items-center gap-6">
                             <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
                                 <BrandLogo className="size-6" fallback={null} />
-                                <span>{branding?.name ?? 'vibekit'}</span>
+                                <span>{appName}</span>
                             </Link>
                             <nav className="text-muted-foreground hidden items-center gap-4 text-sm md:flex">
                                 <Link href="/" className="hover:text-foreground transition-colors">
@@ -54,7 +55,6 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setPaletteOpen(true)}
-                                aria-label="Open command palette"
                                 className="text-muted-foreground hidden gap-2 sm:inline-flex"
                             >
                                 <Search className="h-3.5 w-3.5" />
@@ -116,7 +116,8 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                 <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
 
                 <footer className="border-border text-muted-foreground border-t py-4 text-center text-xs">
-                    {branding?.name ?? 'vibekit'} · {branding?.tagline ?? 'Laravel 12 starter'}
+                    {appName}
+                    {branding?.tagline ? ` · ${branding.tagline}` : ''}
                 </footer>
             </div>
 

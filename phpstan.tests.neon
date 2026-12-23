@@ -1,0 +1,9 @@
+# Tests read freshly loaded records without null checks, which levels above 7 reject.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - tests/
+
+    level: 5

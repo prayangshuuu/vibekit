@@ -1,36 +1,37 @@
-import { type NavItem, type User } from '@/types';
-import { BookOpen, Gift, HelpCircle, KeyRound, LayoutGrid, LifeBuoy, LockKeyhole, Shield, Sparkles, UserRound, Webhook } from 'lucide-react';
+import { appRoute } from '@/lib/routes';
+import { type Module, type NavItem, type User } from '@/types';
+import { BookOpen, Gift, HelpCircle, KeyRound, LayoutGrid, LifeBuoy, LockKeyhole, Shield, Sparkles, Webhook } from 'lucide-react';
 
 export const isAdmin = (user: User | null | undefined): boolean => user?.role === 'admin';
 
 /** Admin accounts cannot open the user workspace, so their home is the admin panel. */
-export const homeFor = (user: User | null | undefined): string => (isAdmin(user) ? '/admin' : '/dashboard');
+export const homeFor = (user: User | null | undefined): string => appRoute(isAdmin(user) ? 'admin' : 'dashboard');
 
-const accountItems: NavItem[] = [
-    { title: 'Profile', url: '/account/profile', icon: UserRound },
-    { title: 'Security & MFA', url: '/security/mfa', icon: LockKeyhole },
-];
+const accountItems: NavItem[] = [{ title: 'Security & MFA', url: appRoute('security.mfa'), icon: LockKeyhole }];
 
 const workspaceItems: NavItem[] = [
-    { title: 'Dashboard', url: '/dashboard', icon: LayoutGrid },
-    { title: 'Support Tickets', url: '/tickets', icon: LifeBuoy },
-    { title: 'AI Runs', url: '/ai', icon: Sparkles },
-    { title: 'Referrals', url: '/referrals', icon: Gift },
-    { title: 'API Tokens', url: '/developer/tokens', icon: KeyRound },
-    { title: 'Webhooks', url: '/developer/webhooks', icon: Webhook },
-    { title: 'Sessions & Privacy', url: '/security/account', icon: Shield },
+    { title: 'Dashboard', url: appRoute('dashboard'), icon: LayoutGrid },
+    { title: 'Support Tickets', url: appRoute('tickets.index'), icon: LifeBuoy, module: 'tickets' },
+    { title: 'AI Runs', url: appRoute('ai.index'), icon: Sparkles, module: 'ai' },
+    { title: 'Referrals', url: appRoute('referrals.index'), icon: Gift, module: 'referrals' },
+    { title: 'API Tokens', url: appRoute('developer.tokens'), icon: KeyRound },
+    { title: 'Webhooks', url: appRoute('developer.webhooks'), icon: Webhook },
+    { title: 'Sessions & Privacy', url: appRoute('security.account'), icon: Shield },
 ];
 
-const adminItems: NavItem[] = [{ title: 'Admin panel', url: '/admin', icon: LayoutGrid }];
+const adminItems: NavItem[] = [{ title: 'Admin panel', url: appRoute('admin'), icon: LayoutGrid }];
 
-export const mainNavItems = (admin: boolean): NavItem[] => (admin ? [...adminItems, ...accountItems] : workspaceItems);
+type IsOn = (module: Module) => boolean;
 
-export const paletteNavItems = (user: User | null | undefined): NavItem[] =>
-    user ? (isAdmin(user) ? mainNavItems(true) : [...workspaceItems, ...accountItems]) : [];
+export const mainNavItems = (admin: boolean, isOn: IsOn): NavItem[] =>
+    admin ? [...adminItems, ...accountItems] : workspaceItems.filter((item) => !item.module || isOn(item.module));
+
+export const paletteNavItems = (user: User | null | undefined, isOn: IsOn): NavItem[] =>
+    user ? [...mainNavItems(isAdmin(user), isOn), ...(isAdmin(user) ? [] : accountItems)] : [];
 
 export const footerNavItems: NavItem[] = [
-    { title: 'FAQ', url: '/faq', icon: HelpCircle },
-    { title: 'API Docs', url: '/docs/api', icon: BookOpen },
+    { title: 'FAQ', url: appRoute('faq.index'), icon: HelpCircle },
+    { title: 'API Docs', url: appRoute('api.docs.ui'), icon: BookOpen },
 ];
 
 /** Served outside Inertia, so these need a full page load. */

@@ -38,6 +38,10 @@
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
 
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-danger: var(--danger);
+
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -88,11 +92,15 @@
     --secondary: hsl(0, 0%, 96.1%);
     --secondary-foreground: hsl(0, 0%, 9%);
     --muted: hsl(0, 0%, 96.1%);
-    --muted-foreground: hsl(0, 0%, 45.1%);
+    --muted-foreground: hsl(0, 0%, 42%);
     --accent: hsl(0, 0%, 96.1%);
     --accent-foreground: hsl(0, 0%, 9%);
     --destructive: hsl(0, 72%, 51%);
     --destructive-foreground: hsl(0, 0%, 98%);
+    /* Text on the page or on a light tint of itself. --destructive is for solid buttons. */
+    --success: hsl(163, 88%, 20%);
+    --warning: hsl(26, 90%, 27%);
+    --danger: hsl(0, 72%, 40%);
     --border: hsl(0, 0%, 92.8%);
     --input: hsl(0, 0%, 89.8%);
     --ring: hsl(0, 0%, 3.9%);
@@ -129,6 +137,9 @@
     --accent-foreground: hsl(0, 0%, 98%);
     --destructive: hsl(0, 72%, 51%);
     --destructive-foreground: hsl(0, 0%, 98%);
+    --success: hsl(156, 72%, 67%);
+    --warning: hsl(46, 97%, 77%);
+    --danger: hsl(0, 94%, 80%);
     --border: hsl(0, 0%, 14.9%);
     --input: hsl(0, 0%, 14.9%);
     --ring: hsl(0, 0%, 83.1%);

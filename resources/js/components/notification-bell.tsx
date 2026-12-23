@@ -116,7 +116,7 @@ export function NotificationBell() {
                     <ErrorNotice error={error} />
                     <ResourceView resource={notifications} empty="No notifications yet.">
                         {(items) => (
-                            <ul className="max-h-80 space-y-2 overflow-y-auto">
+                            <ul tabIndex={0} aria-label="Notification list" className="max-h-80 space-y-2 overflow-y-auto">
                                 {items.map((item) => (
                                     <li key={item.id} className={cn('rounded border p-2 text-xs', !item.read_at && 'bg-accent')}>
                                         <p className="font-medium">

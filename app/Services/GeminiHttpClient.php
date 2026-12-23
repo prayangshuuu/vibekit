@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Contracts\GeminiClientInterface;
+use App\Support\Ai\TransientProviderException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -20,26 +23,20 @@ class GeminiHttpClient implements GeminiClientInterface
         $apiKey = $this->resolveApiKey();
         $baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
 
-        $response = Http::timeout(25)
-            ->withHeaders(['x-goog-api-key' => $apiKey])
-            ->post("{$baseUrl}/models/{$model}:generateContent", [
-                'systemInstruction' => [
-                    'parts' => [['text' => $systemPrompt]],
-                ],
-                'contents' => [
-                    ['role' => 'user', 'parts' => [['text' => $userInput]]],
-                ],
-                'generationConfig' => [
-                    'responseMimeType' => 'application/json',
-                    'responseSchema' => $responseSchema,
-                    'maxOutputTokens' => $maxOutputTokens,
-                    'temperature' => 0.2,
-                ],
-            ]);
-
-        if (! $response->successful()) {
-            throw new RuntimeException('Gemini provider error: HTTP '.$response->status());
-        }
+        $response = $this->post("{$baseUrl}/models/{$model}:generateContent", $apiKey, 25, [
+            'systemInstruction' => [
+                'parts' => [['text' => $systemPrompt]],
+            ],
+            'contents' => [
+                ['role' => 'user', 'parts' => [['text' => $userInput]]],
+            ],
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'responseSchema' => $responseSchema,
+                'maxOutputTokens' => $maxOutputTokens,
+                'temperature' => 0.2,
+            ],
+        ]);
 
         $json = $response->json();
         $text = data_get($json, 'candidates.0.content.parts.0.text');
@@ -63,25 +60,41 @@ class GeminiHttpClient implements GeminiClientInterface
         $apiKey = $this->resolveApiKey();
         $baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
 
-        $response = Http::timeout(20)
-            ->withHeaders(['x-goog-api-key' => $apiKey])
-            ->post("{$baseUrl}/models/{$model}:embedContent", [
-                'model' => "models/{$model}",
-                'content' => ['parts' => [['text' => $text]]],
-                'taskType' => $taskType,
-                'outputDimensionality' => $dimensions,
-            ]);
-
-        if (! $response->successful()) {
-            throw new RuntimeException('Gemini embedding error: HTTP '.$response->status());
-        }
+        $response = $this->post("{$baseUrl}/models/{$model}:embedContent", $apiKey, 20, [
+            'model' => "models/{$model}",
+            'content' => ['parts' => [['text' => $text]]],
+            'taskType' => $taskType,
+            'outputDimensionality' => $dimensions,
+        ]);
 
         $values = $response->json('embedding.values');
         if (! is_array($values)) {
             throw new RuntimeException('Gemini embedding response missing values.');
         }
 
-        return array_map(static fn (mixed $v): float => (float) $v, $values);
+        return array_map(static fn (mixed $v): float => (float) $v, array_values($values));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function post(string $url, string $apiKey, int $timeout, array $payload): Response
+    {
+        try {
+            $response = Http::timeout($timeout)->withHeaders(['x-goog-api-key' => $apiKey])->post($url, $payload);
+        } catch (ConnectionException $e) {
+            throw new TransientProviderException('Gemini could not be reached.', previous: $e);
+        }
+
+        if ($response->successful()) {
+            return $response;
+        }
+
+        $message = 'Gemini provider error: HTTP '.$response->status();
+
+        throw $response->status() === 429 || $response->serverError()
+            ? new TransientProviderException($message)
+            : new RuntimeException($message);
     }
 
     private function resolveApiKey(): string

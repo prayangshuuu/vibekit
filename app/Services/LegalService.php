@@ -23,6 +23,80 @@ class LegalService
         ]));
     }
 
+    /** The slug is part of the public link, so it is set once and survives a rename. */
+    public function createDocument(string $title, bool $isRequired, User $actor): LegalDocument
+    {
+        $slug = Str::limit(Str::slug($title), 64, '');
+
+        // "accept" is the page where users agree to documents.
+        if ($slug === '' || $slug === 'accept' || LegalDocument::query()->where('slug', $slug)->exists()) {
+            throw new ApiException(409, 'legal_title_unavailable', 'This title cannot be used for a public link, or is already taken.');
+        }
+
+        return DB::transaction(function () use ($title, $isRequired, $slug, $actor): LegalDocument {
+            $document = LegalDocument::query()->create(['slug' => $slug, 'title' => trim($title), 'is_required' => $isRequired]);
+            $this->recordDocument('legal.document.created', $document, $actor);
+
+            return $document;
+        });
+    }
+
+    public function updateDocument(LegalDocument $document, string $title, bool $isRequired, User $actor): LegalDocument
+    {
+        return DB::transaction(function () use ($document, $title, $isRequired, $actor): LegalDocument {
+            $document->update(['title' => trim($title), 'is_required' => $isRequired]);
+            $this->recordDocument('legal.document.updated', $document, $actor);
+
+            return $document;
+        });
+    }
+
+    /** Published versions are the record of what users agreed to, so they can never be deleted. */
+    public function deleteDocument(LegalDocument $document, User $actor): void
+    {
+        DB::transaction(function () use ($document, $actor): void {
+            LegalDocument::query()->whereKey($document->id)->lockForUpdate()->firstOrFail();
+
+            if ($document->versions()->where('status', 'published')->exists()) {
+                throw new ApiException(409, 'legal_document_published', 'This document has been published, so it has to be kept.');
+            }
+
+            $document->delete();
+            $this->recordDocument('legal.document.deleted', $document, $actor);
+        });
+    }
+
+    public function currentDraft(LegalDocument $document): ?LegalDocumentVersion
+    {
+        return $document->versions()->where('status', 'draft')->latest('id')->first();
+    }
+
+    /** Each document has at most one draft being worked on. */
+    public function saveDraft(LegalDocument $document, string $version, string $markdown): LegalDocumentVersion
+    {
+        $draft = $this->currentDraft($document);
+
+        if ($document->versions()->where('version', trim($version))->whereKeyNot($draft->id ?? 0)->exists()) {
+            throw new ApiException(409, 'legal_version_exists', 'This version number is already used. Choose a new one.');
+        }
+
+        return $draft instanceof LegalDocumentVersion
+            ? $this->updateDraft($draft, $markdown, $version)
+            : $this->createDraft($document, $version, $markdown);
+    }
+
+    private function recordDocument(string $action, LegalDocument $document, User $actor): void
+    {
+        $this->audit->record(
+            action: $action,
+            outcome: 'success',
+            actor: $actor,
+            subjectType: 'legal_document',
+            subjectId: (string) $document->id,
+            metadata: ['title' => $document->title, 'is_required' => $document->is_required],
+        );
+    }
+
     public function createDraft(LegalDocument $document, string $version, string $markdown): LegalDocumentVersion
     {
         return LegalDocumentVersion::query()->create([
@@ -49,13 +123,13 @@ class LegalService
         return $version;
     }
 
-    public function publish(LegalDocumentVersion $version, User $actor): LegalDocumentVersion
+    public function publish(LegalDocumentVersion $version, User $actor, ?string $reason = null): LegalDocumentVersion
     {
         if ($version->status === 'published') {
             return $version;
         }
 
-        DB::transaction(function () use ($version, $actor): void {
+        DB::transaction(function () use ($version, $actor, $reason): void {
             $version->forceFill([
                 'body_html' => $this->sanitizeMarkdown($version->body_markdown),
                 'status' => 'published',
@@ -69,6 +143,7 @@ class LegalService
                 actor: $actor,
                 subjectType: 'legal_document_version',
                 subjectId: (string) $version->id,
+                reason: $reason,
                 metadata: [
                     'document_id' => $version->document_id,
                     'version' => $version->version,

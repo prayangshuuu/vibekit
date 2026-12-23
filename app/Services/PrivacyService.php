@@ -34,13 +34,19 @@ class PrivacyService
 
     public function requestExport(User $user): UserExport
     {
+        $cooldownHours = max(1, (int) config('vibekit.privacy.export_cooldown_hours', 24));
         $recent = UserExport::query()
             ->where('user_id', $user->id)
-            ->where('created_at', '>=', now()->subDay())
+            ->where('created_at', '>=', now()->subHours($cooldownHours))
             ->exists();
 
         if ($recent) {
-            throw new ApiException(429, 'export_rate_limited', 'Only one personal data export per 24 hours is permitted.', headers: ['Retry-After' => '86400']);
+            throw new ApiException(
+                429,
+                'export_rate_limited',
+                "Only one personal data export per {$cooldownHours} hours is permitted.",
+                headers: ['Retry-After' => (string) ($cooldownHours * 3600)],
+            );
         }
 
         $export = UserExport::query()->create([
@@ -167,7 +173,7 @@ class PrivacyService
                 [
                     'status' => 'grace',
                     'requested_at' => now(),
-                    'purge_after' => now()->addDays(14),
+                    'purge_after' => now()->addDays(max(1, (int) config('vibekit.privacy.deletion_grace_days', 14))),
                     'purged_at' => null,
                     'recovered_at' => null,
                 ],

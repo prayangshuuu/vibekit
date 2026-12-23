@@ -90,10 +90,17 @@ test('the command palette is keyboard operable and lists workspace pages', () =>
 });
 
 test('admins are not offered pages that would return 403', () => {
-    const urls = mainNavItems(true).map((item) => item.url);
+    const urls = mainNavItems(true, () => true).map((item) => item.url);
     expect(urls).toContain('/admin');
     expect(urls).not.toContain('/dashboard');
     expect(urls).not.toContain('/tickets');
+});
+
+test('modules that are off are left out of the menu', () => {
+    const urls = mainNavItems(false, (module) => module === 'tickets').map((item) => item.url);
+    expect(urls).toContain('/tickets');
+    expect(urls).not.toContain('/ai');
+    expect(urls).not.toContain('/referrals');
 });
 
 test('every theme control sees the same theme, including the system preference', () => {

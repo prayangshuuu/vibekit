@@ -86,16 +86,15 @@ class AdminFaqAndSignInSettingsTest extends TestCase
         }
     }
 
-    public function test_sign_in_settings_need_a_confirmed_identity(): void
+    public function test_sign_in_settings_open_without_another_identity_check(): void
     {
         $this->get('/admin/sign-in-settings')->assertOk()->assertSee('/oauth/google/callback');
 
-        Livewire::test(SignInSettings::class)->mountAction('google')->assertRedirect('/sudo');
+        Livewire::test(SignInSettings::class)->mountAction('google')->assertNoRedirect()->assertActionMounted('google');
     }
 
     public function test_turnstile_is_only_enabled_with_a_secret_cloudflare_accepts(): void
     {
-        session()->put('sudo_at', now()->toIso8601String());
         $settings = app(RuntimeSettingsService::class);
         $input = ['enabled' => true, 'key_id' => 'site-key', 'secret' => 'secret-key', 'reason' => 'Stop bots'];
 
@@ -123,7 +122,6 @@ class AdminFaqAndSignInSettingsTest extends TestCase
 
     public function test_social_providers_switch_independently_and_keep_a_saved_secret(): void
     {
-        session()->put('sudo_at', now()->toIso8601String());
         $settings = app(RuntimeSettingsService::class);
         $save = fn (string $provider, bool $on, string $id, string $secret) => Livewire::test(SignInSettings::class)
             ->callAction($provider, ['enabled' => $on, 'key_id' => $id, 'secret' => $secret, 'reason' => 'Setup']);

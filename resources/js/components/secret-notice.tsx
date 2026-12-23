@@ -4,10 +4,7 @@ import { Button } from '@/components/ui/button';
 /** Shows a secret that the server will never return again. */
 export function SecretNotice({ title, value, onDismiss }: { title: string; value: string; onDismiss: () => void }) {
     return (
-        <div
-            role="status"
-            className="rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
+        <div role="status" className="border-success/30 bg-success/10 text-success rounded-md border p-4 text-sm">
             <p className="font-semibold">{title}</p>
             <p className="mt-1 text-xs">Store it somewhere safe. You will not be able to see it again.</p>
             <code className="mt-3 block rounded bg-black/10 p-2 font-mono text-xs break-all">{value}</code>

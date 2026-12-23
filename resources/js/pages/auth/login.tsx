@@ -3,7 +3,8 @@ import { Fingerprint, LoaderCircle, ShieldCheck, User } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 import { ErrorNotice } from '@/components/error-notice';
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
+import { FormStatus } from '@/components/form-status';
 import { OAuthButtons } from '@/components/oauth-buttons';
 import { SubmitButton } from '@/components/submit-button';
 import TextLink from '@/components/text-link';
@@ -12,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useApiAction } from '@/hooks/use-api-action';
+import { useModules } from '@/hooks/use-modules';
 import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 import { passkeyProblem, provePasskey } from '@/lib/passkeys';
@@ -28,17 +30,10 @@ interface LoginProps {
     demoLoginEnabled?: boolean;
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
-    registrationsOpen?: boolean;
 }
 
-export default function Login({
-    status,
-    canResetPassword,
-    demoLoginEnabled = false,
-    oauthProviders = [],
-    turnstileSiteKey = null,
-    registrationsOpen = true,
-}: LoginProps) {
+export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [], turnstileSiteKey = null }: LoginProps) {
+    const isOn = useModules();
     const turnstile = useTurnstile(turnstileSiteKey, 'login');
     const [demoRole, setDemoRole] = useState<'user' | 'admin' | null>(null);
     const { data, setData, post, transform, processing, errors, reset } = useForm<LoginForm>({
@@ -84,14 +79,10 @@ export default function Login({
         <AuthLayout title="Log in to your account" description="Enter your email and password below to log in">
             <Head title="Log in" />
 
-            {status && (
-                <div role="status" className="text-center text-sm font-medium text-green-700 dark:text-green-400">
-                    {status}
-                </div>
-            )}
+            <FormStatus message={status} />
 
             {externalError && (
-                <p role="alert" className="text-destructive text-center text-sm">
+                <p role="alert" className="text-danger text-center text-sm">
                     {externalError}
                 </p>
             )}
@@ -99,41 +90,45 @@ export default function Login({
 
             <form className="flex flex-col gap-6" onSubmit={submit}>
                 <div className="grid gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email address</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            required
-                            autoFocus
-                            autoComplete="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            placeholder="email@example.com"
-                        />
-                        <InputError message={errors.email} />
-                    </div>
+                    <FormField id="email" label="Email address" error={errors.email}>
+                        {(control) => (
+                            <Input
+                                {...control}
+                                type="email"
+                                required
+                                autoFocus
+                                autoComplete="email"
+                                value={data.email}
+                                onChange={(e) => setData('email', e.target.value)}
+                                placeholder="email@example.com"
+                            />
+                        )}
+                    </FormField>
 
-                    <div className="grid gap-2">
-                        <div className="flex items-center">
-                            <Label htmlFor="password">Password</Label>
-                            {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm">
+                    <FormField
+                        id="password"
+                        label="Password"
+                        error={errors.password}
+                        aside={
+                            canResetPassword && (
+                                <TextLink href={route('password.request')} className="text-sm">
                                     Forgot password?
                                 </TextLink>
-                            )}
-                        </div>
-                        <Input
-                            id="password"
-                            type="password"
-                            required
-                            autoComplete="current-password"
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Password"
-                        />
-                        <InputError message={errors.password} />
-                    </div>
+                            )
+                        }
+                    >
+                        {(control) => (
+                            <Input
+                                {...control}
+                                type="password"
+                                required
+                                autoComplete="current-password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                placeholder="Password"
+                            />
+                        )}
+                    </FormField>
 
                     <div className="flex items-center space-x-3">
                         <Checkbox
@@ -195,7 +190,7 @@ export default function Login({
                     </div>
                 )}
 
-                {registrationsOpen && (
+                {isOn('registrations') && (
                     <div className="text-muted-foreground text-center text-sm">
                         Don't have an account? <TextLink href={route('register')}>Sign up</TextLink>
                     </div>

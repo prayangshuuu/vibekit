@@ -4,13 +4,16 @@ namespace Tests\Feature;
 
 use App\Contracts\GeminiClientInterface;
 use App\Enums\UserRole;
+use App\Models\AiConversationMessage;
 use App\Models\AiRun;
 use App\Models\AiTokenBudget;
 use App\Models\User;
 use App\Services\AiPromptService;
+use App\Services\AiRunService;
 use App\Services\RuntimeSettingsService;
 use App\Support\Api\ApiException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -110,6 +113,48 @@ class AiRunsTest extends TestCase
             ->assertJsonPath('data.result.urgent', true)
             ->assertJsonPath('data.input_tokens', 42)
             ->assertJsonPath('data.output_tokens', 12);
+    }
+
+    public function test_budget_reservation_covers_the_whole_prompt_and_long_history_is_trimmed(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin->value]);
+        $user = User::factory()->create();
+        $this->enableAi($admin);
+        $prompts = app(AiPromptService::class);
+        $prompts->publish($prompts->createDraft($prompts->upsertPrompt('chat', 'Chat'), str_repeat('Rule. ', 400), [
+            'type' => 'object',
+            'properties' => ['ok' => ['type' => 'boolean']],
+            'required' => ['ok'],
+        ]), $admin);
+        foreach (range(1, 6) as $exchange) {
+            foreach (['user', 'assistant'] as $role) {
+                AiConversationMessage::query()->create([
+                    'user_id' => $user->id,
+                    'prompt_key' => 'chat',
+                    'conversation_id' => 'long',
+                    'role' => $role,
+                    'content_ciphertext' => Crypt::encryptString("exchange-{$exchange} ".str_repeat('x', 7_000)),
+                ]);
+            }
+        }
+
+        $sent = '';
+        $this->mock(GeminiClientInterface::class)->shouldReceive('generateStructured')->once()
+            ->andReturnUsing(function (string $model, string $systemPrompt, string $userInput) use (&$sent): array {
+                $sent = $systemPrompt.$userInput;
+
+                return ['raw_text' => '{"ok":true}', 'input_tokens' => 8_000, 'output_tokens' => 10];
+            });
+
+        $run = app(AiRunService::class)->submit($user, 'chat', 'The question', 'long')->refresh();
+
+        $this->assertSame('succeeded', $run->status);
+        $this->assertLessThanOrEqual(AiRunService::MAX_PROMPT_TOKENS * 4, strlen($sent));
+        $this->assertStringContainsString('The question', $sent);
+        $this->assertStringContainsString('exchange-6', $sent);
+        $this->assertStringNotContainsString('exchange-1 ', $sent);
+        // Two calls, each with a full prompt and a full answer.
+        $this->assertSame(2 * (AiRunService::MAX_PROMPT_TOKENS + AiRunService::MAX_OUTPUT_TOKENS), $run->reserved_tokens);
     }
 
     public function test_invalid_json_retries_once_and_never_persists_invalid_result(): void

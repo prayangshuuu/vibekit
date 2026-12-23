@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+// Usage: coverage-check <clover.xml> <minimum line coverage in percent>
+
+[, $file, $minimum] = $argv + [1 => '', 2 => ''];
+$metrics = is_file($file) ? simplexml_load_file($file)?->project?->metrics : null;
+$total = (int) ($metrics['statements'] ?? 0);
+
+if ($total === 0 || ! is_numeric($minimum)) {
+    fwrite(STDERR, "No coverage data to check.\n");
+    exit(2);
+}
+
+$percent = (int) $metrics['coveredstatements'] / $total * 100;
+printf("Line coverage: %.2f%% (minimum %s%%)\n", $percent, $minimum);
+exit($percent < (float) $minimum ? 1 : 0);

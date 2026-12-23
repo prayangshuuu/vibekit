@@ -22,7 +22,7 @@ export function UserMenuContent({ user }: UserMenuContentProps) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
-                    <Link className="block w-full" href="/account/profile" as="button" prefetch onClick={cleanup}>
+                    <Link className="block w-full" href={route('account.profile')} as="button" prefetch onClick={cleanup}>
                         <UserRound className="mr-2" />
                         Profile
                     </Link>

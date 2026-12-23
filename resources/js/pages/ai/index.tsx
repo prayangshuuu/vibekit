@@ -7,25 +7,19 @@ import { SubmitButton } from '@/components/submit-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useApiAction } from '@/hooks/use-api-action';
 import { useApiResource } from '@/hooks/use-api-resource';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { humanize } from '@/lib/format';
-import { type FormEvent, useRef, useState } from 'react';
+import { cn, queryParam } from '@/lib/utils';
+import { type ApiSchemas } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { type FormEvent, useCallback, useRef, useState } from 'react';
 
-interface AiRunItem {
-    id: string;
-    model: string;
-    status: string;
-    cache_hit: boolean;
-    input_tokens: number;
-    output_tokens: number;
-    result: Record<string, unknown> | null;
-    error_code: string | null;
-}
+type AiRunItem = ApiSchemas['AiRunResource'];
 
 const RUNS_PATH = '/api/v1/ai/runs';
 
@@ -35,9 +29,16 @@ function newIdempotencyKey(): string {
     return `ui-${Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
-export default function AiRunsPage() {
+interface Prompt {
+    key: string;
+    name: string;
+}
+
+export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
     const [page, setPage] = useState(1);
-    const [promptKey, setPromptKey] = useState('support.triage');
+    const linkedId = queryParam(usePage().url, 'run');
+    const showLinked = useCallback((element: HTMLLIElement | null) => element?.scrollIntoView?.({ block: 'center' }), []);
+    const [promptKey, setPromptKey] = useState(prompts[0]?.key ?? '');
     const [inputText, setInputText] = useState('');
     const runs = useApiResource<AiRunItem[]>(pagedPath(RUNS_PATH, page), { pollWhile: hasActiveRun });
     const { run, pending, error } = useApiAction();
@@ -75,29 +76,39 @@ export default function AiRunsPage() {
                         <CardDescription>Each run counts towards your daily token budget.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-                            <ErrorNotice error={error} />
-                            <FormField id="ai-prompt-key" label="Prompt Key" error={error?.field('prompt_key')}>
-                                {(control) => (
-                                    <Input {...control} value={promptKey} onChange={(e) => setPromptKey(e.target.value)} maxLength={64} required />
-                                )}
-                            </FormField>
-                            <FormField id="ai-input" label="Input" error={error?.field('input')}>
-                                {(control) => (
-                                    <Textarea
-                                        {...control}
-                                        rows={5}
-                                        value={inputText}
-                                        onChange={(e) => setInputText(e.target.value)}
-                                        maxLength={8000}
-                                        required
-                                    />
-                                )}
-                            </FormField>
-                            <SubmitButton pending={pending !== null} className="w-full">
-                                Submit run
-                            </SubmitButton>
-                        </form>
+                        {prompts.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">No prompts yet. An administrator has to publish one first.</p>
+                        ) : (
+                            <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+                                <ErrorNotice error={error} />
+                                <FormField id="ai-prompt-key" label="Prompt" error={error?.field('prompt_key')}>
+                                    {(control) => (
+                                        <NativeSelect {...control} value={promptKey} onChange={(e) => setPromptKey(e.target.value)} required>
+                                            {prompts.map((prompt) => (
+                                                <option key={prompt.key} value={prompt.key}>
+                                                    {prompt.name}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                    )}
+                                </FormField>
+                                <FormField id="ai-input" label="Input" error={error?.field('input')}>
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={5}
+                                            value={inputText}
+                                            onChange={(e) => setInputText(e.target.value)}
+                                            maxLength={8000}
+                                            required
+                                        />
+                                    )}
+                                </FormField>
+                                <SubmitButton pending={pending !== null} className="w-full">
+                                    Submit run
+                                </SubmitButton>
+                            </form>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -116,7 +127,11 @@ export default function AiRunsPage() {
                             {(items) => (
                                 <ul className="space-y-3">
                                     {items.map((item) => (
-                                        <li key={item.id} className="rounded-md border p-3 text-sm">
+                                        <li
+                                            key={item.id}
+                                            ref={item.id === linkedId ? showLinked : undefined}
+                                            className={cn('rounded-md border p-3 text-sm', item.id === linkedId && 'border-ring')}
+                                        >
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <span className="font-medium">
                                                     Run #{item.id} <span className="text-muted-foreground font-normal">· {item.model}</span>
@@ -131,7 +146,12 @@ export default function AiRunsPage() {
                                                 {item.error_code && ` · ${humanize(item.error_code)}`}
                                             </p>
                                             {item.result && (
-                                                <pre className="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs">
+                                                <pre
+                                                    tabIndex={0}
+                                                    aria-label={`Result of run #${item.id}`}
+                                                    role="region"
+                                                    className="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs"
+                                                >
                                                     {JSON.stringify(item.result, null, 2)}
                                                 </pre>
                                             )}

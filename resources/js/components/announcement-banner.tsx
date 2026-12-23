@@ -16,9 +16,7 @@ export function AnnouncementBanner() {
             aria-label="Announcement"
             className={cn(
                 'border-b px-4 py-2 text-center text-xs font-medium break-words',
-                announcement.level === 'warning'
-                    ? 'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100'
-                    : 'border-border bg-muted/60',
+                announcement.level === 'warning' ? 'border-warning/30 bg-warning/10 text-warning' : 'border-border bg-muted/60',
             )}
         >
             {announcement.message}

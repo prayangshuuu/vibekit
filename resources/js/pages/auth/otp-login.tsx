@@ -1,8 +1,8 @@
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
+import { FormStatus } from '@/components/form-status';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 import { Head, useForm } from '@inertiajs/react';
@@ -39,22 +39,22 @@ export default function OtpLogin({ challengeId, status, turnstileSiteKey = null 
         <AuthLayout title="Sign in with email code" description="Enter your verified email to receive a 6-digit code.">
             <Head title="Email code sign in" />
 
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400">{status}</div>}
+            <FormStatus message={status} />
 
             <form onSubmit={submitIssue} className="space-y-4">
-                <div className="grid gap-2">
-                    <Label htmlFor="otp-email">Email address</Label>
-                    <Input
-                        id="otp-email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        value={issueForm.data.email}
-                        onChange={(e) => issueForm.setData('email', e.target.value)}
-                        placeholder="email@example.com"
-                    />
-                    <InputError message={issueForm.errors.email} />
-                </div>
+                <FormField id="otp-email" label="Email address" error={issueForm.errors.email}>
+                    {(control) => (
+                        <Input
+                            {...control}
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={issueForm.data.email}
+                            onChange={(e) => issueForm.setData('email', e.target.value)}
+                            placeholder="email@example.com"
+                        />
+                    )}
+                </FormField>
                 {turnstile.widget(issueForm.errors)}
                 <Button type="submit" className="w-full" disabled={issueForm.processing || !turnstile.ready}>
                     Send sign-in code
@@ -63,22 +63,26 @@ export default function OtpLogin({ challengeId, status, turnstileSiteKey = null 
 
             {challengeId && (
                 <form onSubmit={submitVerify} className="border-border mt-6 space-y-4 border-t pt-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="otp-code">6-digit code</Label>
-                        <Input
-                            id="otp-code"
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            autoFocus
-                            maxLength={6}
-                            required
-                            value={verifyForm.data.code}
-                            onChange={(e) => verifyForm.setData('code', e.target.value)}
-                            placeholder="123456"
-                        />
-                        <InputError message={verifyForm.errors.code ?? (verifyForm.errors as Record<string, string>).challenge_id} />
-                    </div>
+                    <FormField
+                        id="otp-code"
+                        label="6-digit code"
+                        error={verifyForm.errors.code ?? (verifyForm.errors as Record<string, string>).challenge_id}
+                    >
+                        {(control) => (
+                            <Input
+                                {...control}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                autoFocus
+                                maxLength={6}
+                                required
+                                value={verifyForm.data.code}
+                                onChange={(e) => verifyForm.setData('code', e.target.value)}
+                                placeholder="123456"
+                            />
+                        )}
+                    </FormField>
                     <Button type="submit" className="w-full" disabled={verifyForm.processing}>
                         Verify and sign in
                     </Button>

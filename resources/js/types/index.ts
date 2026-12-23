@@ -1,4 +1,8 @@
 import { LucideIcon } from 'lucide-react';
+import { type components } from './api';
+
+/** Response shapes of the v1 API, generated from its OpenAPI contract with `npm run api:types`. */
+export type ApiSchemas = components['schemas'];
 
 export interface Auth {
     user: User | null;
@@ -51,12 +55,17 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    /** Hidden while this module is off. */
+    module?: Module;
 }
+
+export type Module = 'tickets' | 'referrals' | 'ai' | 'registrations';
 
 export interface SharedData {
     name: string;
-    quote?: { message: string; author: string };
     branding: Branding;
+    /** Which modules an admin has switched on. */
+    modules?: Record<Module, boolean>;
     auth: Auth;
     impersonation: ImpersonationState | null;
     flash?: FlashMessages;
@@ -72,5 +81,4 @@ export interface User {
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;
-    [key: string]: unknown;
 }

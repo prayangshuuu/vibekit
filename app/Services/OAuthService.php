@@ -275,11 +275,13 @@ class OAuthService
 
     private function driver(string $provider): Provider
     {
-        $providerClass = match ($provider) {
+        /** @var array<string, class-string<Provider>> $providers */
+        $providers = config('vibekit.oauth.providers', [
             'google' => GoogleProvider::class,
             'github' => GithubProvider::class,
-            default => throw new NotFoundHttpException,
-        };
+        ]);
+
+        $providerClass = $providers[$provider] ?? throw new NotFoundHttpException;
 
         return Socialite::buildProvider($providerClass, [
             'client_id' => (string) $this->settings->get("oauth_{$provider}_client_id"),

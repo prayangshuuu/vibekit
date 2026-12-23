@@ -1,22 +1,28 @@
 import { NavLink } from '@/components/nav-link';
 import { Button } from '@/components/ui/button';
+import { useModules } from '@/hooks/use-modules';
 import PublicShellLayout from '@/layouts/public-shell-layout';
 import { homeFor, isAdmin } from '@/lib/navigation';
+import { appRoute } from '@/lib/routes';
 import { SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 
 export default function Welcome() {
-    const { auth, branding } = usePage<SharedData>().props;
+    const { auth, branding, name } = usePage<SharedData>().props;
+    const isOn = useModules();
+    const appName = branding?.name || name;
+    const offers = [isOn('tickets') && 'get support', isOn('ai') && 'run AI prompts', isOn('referrals') && 'invite friends'].filter(
+        (offer) => offer !== false,
+    );
+    const listed = offers.join(', ');
 
     return (
         <PublicShellLayout>
-            <Head title={branding?.name ?? 'vibekit'} />
+            <Head title={appName} />
             <section className="border-border bg-card mx-auto max-w-2xl rounded-lg border p-8 shadow-sm">
-                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">Laravel 12 · PostgreSQL 17 · pgvector · Redis</p>
-                <h1 className="mt-2 text-2xl font-semibold tracking-tight">{branding?.name ?? 'vibekit'}</h1>
-                <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
-                    {branding?.tagline ?? 'Production-ready Laravel 12 starter.'} Shared shell, theme persistence, command palette (⌘K / Ctrl+K), and
-                    v1 OpenAPI baseline are active.
+                <h1 className="text-3xl font-semibold tracking-tight text-balance">{branding?.tagline || appName}</h1>
+                <p className="text-muted-foreground mt-3 leading-relaxed">
+                    {offers.length > 0 ? `Sign in to ${listed}, and manage your account in one place.` : 'Sign in to manage your account.'}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                     {auth?.user ? (
@@ -26,11 +32,13 @@ export default function Welcome() {
                     ) : (
                         <>
                             <Button asChild>
-                                <Link href="/login">Log in</Link>
+                                <Link href={appRoute('login')}>Log in</Link>
                             </Button>
-                            <Button variant="outline" asChild>
-                                <Link href="/register">Create account</Link>
-                            </Button>
+                            {isOn('registrations') && (
+                                <Button variant="outline" asChild>
+                                    <Link href={appRoute('register')}>Create account</Link>
+                                </Button>
+                            )}
                         </>
                     )}
                 </div>

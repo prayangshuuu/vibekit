@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreAiRunRequest;
+use App\Http\Resources\Api\V1\AiRunResource;
 use App\Models\AiRun;
 use App\Models\User;
 use App\Services\AiRunService;
+use App\Support\Api\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class AiRunController extends Controller
 {
@@ -32,29 +34,21 @@ class AiRunController extends Controller
             $query->where('status', trim($status));
         }
 
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = Pagination::perPage($request);
         $paginator = $query->paginate($perPage);
 
         /** @var list<AiRun> $items */
         $items = $paginator->items();
 
         return response()->json([
-            'data' => array_map(fn (AiRun $run): array => $this->serializeRun($run), $items),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'data' => AiRunResource::collection($items),
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 
-    public function store(Request $request, AiRunService $aiRuns): JsonResponse
+    public function store(StoreAiRunRequest $request, AiRunService $aiRuns): JsonResponse
     {
-        $validated = $request->validate([
-            'prompt_key' => ['required', 'string', 'max:64'],
-            'input' => ['required', 'string', 'max:8000'],
-            'conversation_id' => ['sometimes', 'nullable', 'string', 'max:64'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();
@@ -71,7 +65,7 @@ class AiRunController extends Controller
         $run->load('promptVersion');
 
         return response()
-            ->json(['data' => $this->serializeRun($run)], 202)
+            ->json(['data' => AiRunResource::make($run)], 202)
             ->header('Location', route('api.v1.ai.runs.show', ['run' => $run->id]));
     }
 
@@ -86,30 +80,7 @@ class AiRunController extends Controller
         $run->load('promptVersion');
 
         return response()->json([
-            'data' => $this->serializeRun($run),
+            'data' => AiRunResource::make($run),
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function serializeRun(AiRun $run): array
-    {
-        return [
-            'id' => (string) $run->id,
-            'conversation_id' => $run->conversation_id,
-            'status' => $run->status,
-            'result' => $run->result,
-            'error_code' => $run->error_code,
-            'prompt_version' => $run->promptVersion?->version,
-            'model' => $run->model,
-            'input_tokens' => $run->input_tokens,
-            'output_tokens' => $run->output_tokens,
-            'cache_hit' => $run->cache_hit,
-            'latency_ms' => $run->latency_ms,
-            'created_at' => $run->created_at !== null
-                ? Carbon::parse($run->created_at)->toIso8601String()
-                : null,
-        ];
     }
 }

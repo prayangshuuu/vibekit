@@ -5,7 +5,7 @@ import { BrandLogo } from './brand-logo';
 
 export default function AppLogo() {
     const { branding, name } = usePage<SharedData>().props;
-    const label = branding?.name || name || 'vibekit';
+    const label = branding?.name || name;
 
     return (
         <>

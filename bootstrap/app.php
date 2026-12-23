@@ -3,6 +3,7 @@
 use App\Http\Middleware\AttachRequestId;
 use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnforceImpersonationGuards;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ValidateJsonBody;
 use App\Support\Api\ApiError;
@@ -16,9 +17,11 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Sentry\Laravel\Integration;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -44,6 +47,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(ValidateJsonBody::class);
         $middleware->append(CheckMaintenanceMode::class);
         $middleware->statefulApi();
+        // Before records are looked up, so a closed route answers the same for every id.
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureModuleEnabled::class);
 
         $middleware->web(append: [
             EnforceImpersonationGuards::class,
@@ -56,6 +61,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Sends nothing until SENTRY_LARAVEL_DSN is set.
+        Integration::handles($exceptions);
+
         $exceptions->render(function (Throwable $e, Request $request) {
             if ($e instanceof ApiException) {
                 if ($request->is('api/v1/*') || $request->expectsJson()) {

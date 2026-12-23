@@ -16,8 +16,9 @@ class ImpersonationService
 
     public function __construct(private readonly AuditService $audit) {}
 
-    public function start(Request $request, User $admin, User $target, string $reason, int $ttlMinutes = 15): ImpersonationSession
+    public function start(Request $request, User $admin, User $target, string $reason, ?int $ttlMinutes = null): ImpersonationSession
     {
+        $resolvedTtl = max(1, $ttlMinutes ?? (int) config('vibekit.auth.impersonation_ttl_minutes', 15));
         $cleanReason = trim($reason);
         if ($cleanReason === '') {
             throw ValidationException::withMessages(['reason' => ['A reason is required to start impersonation.']]);
@@ -40,7 +41,7 @@ class ImpersonationService
             'target_user_id' => $target->id,
             'reason' => $cleanReason,
             'started_at' => now(),
-            'expires_at' => now()->addMinutes($ttlMinutes),
+            'expires_at' => now()->addMinutes($resolvedTtl),
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent() !== null ? Str::limit((string) $request->userAgent(), 500, '') : null,
         ]);

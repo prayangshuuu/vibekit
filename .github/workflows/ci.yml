@@ -52,7 +52,7 @@ jobs:
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql, redis, pcntl, bcmath, intl, zip, gd
-          coverage: none
+          coverage: pcov
 
       - name: Setup Node 22 LTS
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -97,6 +97,48 @@ jobs:
           MAIL_MAILER: array
           QUEUE_CONNECTION: sync
           SESSION_DRIVER: array
+
+  browser:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, redis, pcntl, bcmath, intl, zip, gd
+          coverage: none
+
+      - name: Setup Node 22 LTS
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+
+      - name: Build assets
+        run: npm run build
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      # Uses the Chrome that is preinstalled on the runner, and its own SQLite database.
+      - name: Run browser tests
+        run: npm run test:e2e
+
+      - name: Show server log on failure
+        if: failure()
+        run: tail -n 100 storage/framework/testing/e2e/logs/*.log || true
 
   docker:
     name: Docker Image Build

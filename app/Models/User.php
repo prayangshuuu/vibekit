@@ -105,6 +105,9 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $handle;
     }
 
+    /**
+     * @return HasOne<UserTotpCredential, $this>
+     */
     public function totpCredential(): HasOne
     {
         return $this->hasOne(UserTotpCredential::class);

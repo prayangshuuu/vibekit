@@ -15,25 +15,14 @@ import { useApiResource } from '@/hooks/use-api-resource';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { toast } from '@/lib/toast';
-import { cn } from '@/lib/utils';
-import { type SharedData } from '@/types';
+import { cn, queryParam } from '@/lib/utils';
+import { type ApiSchemas, type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
-interface TicketItem {
-    id: string;
-    subject: string;
-    status: string;
-    priority: string;
-    last_reply_at: string | null;
-}
+type TicketItem = ApiSchemas['SupportTicketResource'];
 
-interface TicketMessage {
-    id: string;
-    sender_id: string | null;
-    body: string;
-    created_at: string | null;
-}
+type TicketMessage = ApiSchemas['SupportMessageResource'];
 
 const TICKETS_PATH = '/api/v1/tickets';
 
@@ -65,7 +54,7 @@ function TicketThread({ ticket, onChange }: { ticket: TicketItem; onChange: () =
         <section aria-label={`Conversation: ${ticket.subject}`} className="bg-muted/30 space-y-4 border-t p-3">
             <ResourceView resource={messages} empty="No messages yet.">
                 {(items) => (
-                    <ol className="max-h-96 space-y-2 overflow-y-auto">
+                    <ol tabIndex={0} aria-label="Messages" className="max-h-96 space-y-2 overflow-y-auto">
                         {items.map((message) => {
                             const mine = message.sender_id === String(auth.user?.id);
 
@@ -115,7 +104,8 @@ function TicketThread({ ticket, onChange }: { ticket: TicketItem; onChange: () =
 
 export default function TicketsIndex() {
     const [page, setPage] = useState(1);
-    const [openId, setOpenId] = useState<string | null>(null);
+    const { url } = usePage();
+    const [openId, setOpenId] = useState<string | null>(() => queryParam(url, 'ticket'));
     const [subject, setSubject] = useState('');
     const [priority, setPriority] = useState('normal');
     const [body, setBody] = useState('');

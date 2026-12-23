@@ -17,7 +17,15 @@ use Illuminate\Validation\ValidationException;
 
 class WebhookService
 {
-    public const MAX_ATTEMPTS = 3;
+    public const MAX_ATTEMPTS = 5;
+
+    /**
+     * Seconds to wait after each failed attempt, before jitter: about 1 minute, 10 minutes, 1 hour and 6 hours.
+     */
+    private const RETRY_DELAYS = [60, 600, 3_600, 21_600];
+
+    /** With four waits of at most this long, every automatic attempt falls within 24 hours. */
+    private const MAX_RETRY_DELAY = 21_600;
 
     /**
      * @var list<string>
@@ -34,6 +42,17 @@ class WebhookService
         private readonly AuditService $audit,
         private readonly HostResolver $resolver,
     ) {}
+
+    /**
+     * @return list<string>
+     */
+    public static function eventCatalog(): array
+    {
+        /** @var list<string> $events */
+        $events = config('vibekit.webhooks.events', self::EVENT_CATALOG);
+
+        return $events;
+    }
 
     public function validateDestinationUrl(string $url): string
     {
@@ -302,7 +321,13 @@ class WebhookService
                 'attempted_at' => now(),
             ]);
 
-            $this->finalizeAttempt($leased, $attemptNumber, $succeeded);
+            $this->finalizeAttempt(
+                $leased,
+                $attemptNumber,
+                $succeeded,
+                retryable: $response->serverError() || in_array($response->status(), [408, 425, 429], true),
+                retryAfter: $this->retryAfterSeconds($response->header('Retry-After')),
+            );
         } catch (\Throwable $e) {
             $durationMs = (int) round((hrtime(true) - $start) / 1_000_000);
 
@@ -422,8 +447,35 @@ class WebhookService
         return $recovered;
     }
 
-    private function finalizeAttempt(WebhookDelivery $delivery, int $attemptNumber, bool $succeeded): void
+    private function retryDelay(int $attemptNumber, int $retryAfter): int
     {
+        $base = self::RETRY_DELAYS[$attemptNumber - 1] ?? self::MAX_RETRY_DELAY;
+        // Up to 20% either way, so deliveries that failed together do not all come back together.
+        $jittered = (int) round($base * random_int(80, 120) / 100);
+
+        return min(self::MAX_RETRY_DELAY, max($jittered, $retryAfter));
+    }
+
+    /** Retry-After is either a number of seconds or an HTTP date. */
+    private function retryAfterSeconds(string $header): int
+    {
+        $header = trim($header);
+        if (ctype_digit($header)) {
+            return min((int) $header, self::MAX_RETRY_DELAY);
+        }
+
+        $time = $header === '' ? false : strtotime($header);
+
+        return $time === false ? 0 : min(max(0, $time - now()->getTimestamp()), self::MAX_RETRY_DELAY);
+    }
+
+    private function finalizeAttempt(
+        WebhookDelivery $delivery,
+        int $attemptNumber,
+        bool $succeeded,
+        bool $retryable = true,
+        int $retryAfter = 0,
+    ): void {
         if ($succeeded) {
             $delivery->forceFill([
                 'status' => 'succeeded',
@@ -436,16 +488,19 @@ class WebhookService
             return;
         }
 
-        if ($attemptNumber < self::MAX_ATTEMPTS) {
+        // More than MAX_ATTEMPTS would run past the 24 hours that receivers are promised.
+        $maxAttempts = min(self::MAX_ATTEMPTS, max(1, (int) config('vibekit.webhooks.max_attempts', self::MAX_ATTEMPTS)));
+        if ($retryable && $attemptNumber < $maxAttempts) {
+            $nextAttemptAt = now()->addSeconds($this->retryDelay($attemptNumber, $retryAfter));
             $delivery->forceFill([
                 'status' => 'pending',
                 'attempt_count' => $attemptNumber,
                 'last_attempt_at' => now(),
-                'next_attempt_at' => now()->addSeconds($attemptNumber * 30),
+                'next_attempt_at' => $nextAttemptAt,
                 'leased_until' => null,
             ])->save();
 
-            DeliverWebhookJob::dispatch($delivery->id)->delay(now()->addSeconds($attemptNumber * 30));
+            DeliverWebhookJob::dispatch($delivery->id)->delay($nextAttemptAt);
 
             return;
         }

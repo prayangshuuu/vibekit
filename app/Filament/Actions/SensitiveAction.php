@@ -3,20 +3,15 @@
 namespace App\Filament\Actions;
 
 use App\Models\User;
-use App\Services\SudoService;
-use App\Support\Api\ApiException;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
-use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\ValidationException;
 
 /**
- * An admin action with the same rules as its API route: a recently confirmed identity and a stated reason.
+ * An admin action that needs a stated reason. Unlike its API route, it does not ask the admin to confirm their identity again:
+ * the panel relies on the two-factor sign-in alone.
  * The change itself must go through a service, which applies the business rules and writes the audit log.
  */
 final class SensitiveAction
@@ -50,36 +45,6 @@ final class SensitiveAction
                 ...$fields,
                 Textarea::make('reason')->required()->maxLength(500)->helperText('Saved in the audit log.'),
             ])
-            ->mountUsing(function (Action $action, ?Schema $schema, Page $livewire): void {
-                self::requireSudo($action, $livewire);
-                $schema?->fill();
-            })
-            ->action(function (Action $action, array $data, Page $livewire) use ($run): void {
-                // Again on submit: the confirmation may have expired while the dialog was open.
-                self::requireSudo($action, $livewire);
-
-                /** @var User $admin */
-                $admin = auth()->user();
-
-                try {
-                    $run($admin, $data, $action);
-                } catch (ApiException|ValidationException $e) {
-                    Notification::make()->danger()->title($e->getMessage())->send();
-                    $action->halt();
-                }
-
-                Notification::make()->success()->title('Done')->send();
-            });
-    }
-
-    private static function requireSudo(Action $action, Page $livewire): void
-    {
-        if (app(SudoService::class)->isActive(request())) {
-            return;
-        }
-
-        session()->put('url.intended', $livewire::getUrl());
-        $livewire->redirect('/sudo');
-        $action->cancel();
+            ->action(fn (Action $action, array $data) => ServiceAction::run($action, fn (User $admin) => $run($admin, $data, $action)));
     }
 }

@@ -78,22 +78,22 @@ class AppSettings extends Page
 
     public function registrationsAction(): Action
     {
-        return $this->switch('registrations', 'New sign-ups', 'flag_registrations_enabled', 'While off, nobody can create an account. Existing users are not affected.');
+        return $this->switch('registrations', 'New sign-ups', 'flag_registrations_enabled', 'While off, the sign-up page is closed and nobody can create an account. Existing users are not affected.');
     }
 
     public function ticketsAction(): Action
     {
-        return $this->switch('tickets', 'Support tickets', 'flag_tickets_enabled', 'While off, users cannot open new tickets.');
+        return $this->switch('tickets', 'Support tickets', 'flag_tickets_enabled', 'While off, tickets disappear for users and admins, and nobody can read or answer them. Nothing is deleted.');
     }
 
     public function referralsAction(): Action
     {
-        return $this->switch('referrals', 'Referrals', 'flag_referrals_enabled', 'While off, invites and referral links stop counting.');
+        return $this->switch('referrals', 'Referrals', 'flag_referrals_enabled', 'While off, referrals disappear for users and admins, and referral links stop working. Nothing is deleted.');
     }
 
     public function aiAction(): Action
     {
-        return $this->action('ai', 'AI', 'Uses your Google Gemini account, which may charge you. Switching it off also stops queued runs.', [
+        return $this->action('ai', 'AI', 'Uses your Google Gemini account, which may charge you. While off, AI disappears for users and admins, and queued runs stop. Nothing is deleted.', [
             $this->switchField('flag_ai_enabled'),
             TextInput::make('api_key')
                 ->label('Gemini API key')

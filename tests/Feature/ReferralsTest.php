@@ -101,6 +101,7 @@ class ReferralsTest extends TestCase
             ->withHeader('Referer', (string) config('app.url'))
             ->getJson('/api/v1/admin/referrals/leaderboard')
             ->assertOk();
+        $this->getJson('/api/v1/admin/referrals/leaderboard?from=not-a-date')->assertUnprocessable();
 
         $this->actingAs($admin)
             ->post('/sudo', ['password' => 'AdminPass!234'])

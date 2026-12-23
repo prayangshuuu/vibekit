@@ -1,7 +1,6 @@
-import InputError from '@/components/input-error';
+import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
@@ -29,36 +28,36 @@ export default function TwoFactorChallenge() {
 
             <form onSubmit={submit} className="space-y-4">
                 {!useRecovery ? (
-                    <div className="grid gap-2">
-                        <Label htmlFor="totp-code">Authenticator code</Label>
-                        <Input
-                            id="totp-code"
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            maxLength={6}
-                            required
-                            autoFocus
-                            value={data.code}
-                            onChange={(e) => setData('code', e.target.value)}
-                            placeholder="123456"
-                        />
-                        <InputError message={errors.recovery_code || errors.code} />
-                    </div>
+                    <FormField id="totp-code" label="Authenticator code" error={errors.recovery_code || errors.code}>
+                        {(control) => (
+                            <Input
+                                {...control}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={6}
+                                required
+                                autoFocus
+                                value={data.code}
+                                onChange={(e) => setData('code', e.target.value)}
+                                placeholder="123456"
+                            />
+                        )}
+                    </FormField>
                 ) : (
-                    <div className="grid gap-2">
-                        <Label htmlFor="recovery-code">Recovery code</Label>
-                        <Input
-                            id="recovery-code"
-                            type="text"
-                            required
-                            autoFocus
-                            value={data.recovery_code}
-                            onChange={(e) => setData('recovery_code', e.target.value)}
-                            placeholder="XXXX-XXXX"
-                        />
-                        <InputError message={errors.recovery_code || errors.code} />
-                    </div>
+                    <FormField id="recovery-code" label="Recovery code" error={errors.recovery_code || errors.code}>
+                        {(control) => (
+                            <Input
+                                {...control}
+                                type="text"
+                                required
+                                autoFocus
+                                value={data.recovery_code}
+                                onChange={(e) => setData('recovery_code', e.target.value)}
+                                placeholder="XXXX-XXXX"
+                            />
+                        )}
+                    </FormField>
                 )}
 
                 <Button type="submit" className="w-full" disabled={processing}>

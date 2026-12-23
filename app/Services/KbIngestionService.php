@@ -141,6 +141,8 @@ class KbIngestionService
 
                 KbDocument::query()
                     ->whereKey($revision->document_id)
+                    // A slow or retried older revision must not replace a newer one.
+                    ->where(fn ($q) => $q->whereNull('active_revision_id')->orWhere('active_revision_id', '<', $revision->id))
                     ->update(['active_revision_id' => $revision->id]);
             });
 
@@ -166,16 +168,18 @@ class KbIngestionService
             return [];
         }
 
+        $chunkWords = max(1, (int) config('vibekit.ai.rag.chunk_words', self::CHUNK_WORDS));
+        $overlapWords = max(0, (int) config('vibekit.ai.rag.overlap_words', self::OVERLAP_WORDS));
         $chunks = [];
-        $step = max(1, self::CHUNK_WORDS - self::OVERLAP_WORDS);
+        $step = max(1, $chunkWords - $overlapWords);
         $total = count($words);
 
         for ($offset = 0; $offset < $total; $offset += $step) {
-            $slice = array_slice($words, $offset, self::CHUNK_WORDS);
+            $slice = array_slice($words, $offset, $chunkWords);
             if ($slice !== []) {
                 $chunks[] = implode(' ', $slice);
             }
-            if ($offset + self::CHUNK_WORDS >= $total) {
+            if ($offset + $chunkWords >= $total) {
                 break;
             }
         }

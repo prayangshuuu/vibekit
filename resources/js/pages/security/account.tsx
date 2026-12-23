@@ -12,6 +12,7 @@ import WorkspacePage from '@/layouts/workspace-page';
 import { apiDownload, apiRequest } from '@/lib/api';
 import { humanize } from '@/lib/format';
 import { toast } from '@/lib/toast';
+import { type ApiSchemas } from '@/types';
 import { router } from '@inertiajs/react';
 
 interface SessionItem {
@@ -31,11 +32,7 @@ interface SignInItem {
     occurred_at: string;
 }
 
-interface ExportItem {
-    id: string;
-    status: string;
-    expires_at: string | null;
-}
+type ExportItem = ApiSchemas['UserExportResource'];
 
 const EXPORTS_PATH = '/api/v1/me/exports';
 
@@ -63,7 +60,7 @@ function SessionsCard() {
                 <ErrorNotice error={error} />
                 <ResourceView resource={sessions} empty="No active sessions found.">
                     {(items) => (
-                        <ul className="max-h-80 divide-y overflow-y-auto rounded-md border">
+                        <ul tabIndex={0} aria-label="Active sessions" className="max-h-80 divide-y overflow-y-auto rounded-md border">
                             {items.map((session) => (
                                 <li key={session.id} className="flex items-center justify-between gap-3 p-3 text-sm">
                                     <div>
@@ -107,7 +104,7 @@ function SignInsCard() {
             <CardContent>
                 <ResourceView resource={signIns} empty="No sign-ins recorded yet.">
                     {(items) => (
-                        <ul className="max-h-80 divide-y overflow-y-auto rounded-md border">
+                        <ul tabIndex={0} aria-label="Recent sign-ins" className="max-h-80 divide-y overflow-y-auto rounded-md border">
                             {items.map((event) => (
                                 <li key={event.id} className="flex items-center justify-between gap-3 p-3 text-sm">
                                     <div>

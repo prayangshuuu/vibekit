@@ -3,17 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ReferralLeaderboardRequest;
+use App\Http\Requests\Api\V1\ReviewReferralRequest;
 use App\Models\ReferralConversion;
 use App\Models\User;
 use App\Services\ReferralService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 
 class AdminReferralController extends Controller
 {
-    public function leaderboard(Request $request, ReferralService $referrals): JsonResponse
+    public function leaderboard(ReferralLeaderboardRequest $request, ReferralService $referrals): JsonResponse
     {
         $from = $request->query('from');
         $to = $request->query('to');
@@ -26,13 +27,9 @@ class AdminReferralController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    public function review(Request $request, ReferralConversion $conversion, ReferralService $referrals): Response
+    public function review(ReviewReferralRequest $request, ReferralConversion $conversion, ReferralService $referrals): Response
     {
-        $validated = $request->validate([
-            'decision' => ['required', 'string', 'in:approve,reject,reward'],
-            'reason' => ['required', 'string', 'min:3', 'max:500'],
-            'amount_cents' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $admin */
         $admin = $request->user();

@@ -16,12 +16,15 @@ use App\Models\WebhookDeliveryAttempt;
 use App\Models\WebhookEndpoint;
 use App\Services\AiPromptService;
 use App\Services\AiRunService;
+use App\Services\GeminiHttpClient;
 use App\Services\RuntimeSettingsService;
 use App\Services\UploadService;
 use App\Services\WebhookService;
+use App\Support\Ai\TransientProviderException;
 use App\Support\Net\HostResolver;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -134,7 +137,7 @@ class FailureRecoveryTest extends TestCase
         $user = User::factory()->create();
         $endpoint = $this->endpoint($user);
         $abandoned = $this->delivery($endpoint, ['status' => 'delivering', 'leased_until' => now()->subMinutes(2)]);
-        $exhausted = $this->delivery($endpoint, ['status' => 'delivering', 'leased_until' => now()->subMinutes(2), 'attempt_count' => 2]);
+        $exhausted = $this->delivery($endpoint, ['status' => 'delivering', 'leased_until' => now()->subMinutes(2), 'attempt_count' => 4]);
         $active = $this->delivery($endpoint, ['status' => 'delivering', 'leased_until' => now()->addSeconds(20)]);
         $lost = $this->delivery($endpoint, ['status' => 'pending', 'next_attempt_at' => now()->subMinutes(10)]);
 
@@ -147,6 +150,127 @@ class FailureRecoveryTest extends TestCase
         $this->assertSame('delivering', $active->fresh()->status);
         Queue::assertPushed(DeliverWebhookJob::class, 2);
         Queue::assertPushed(DeliverWebhookJob::class, fn (DeliverWebhookJob $job): bool => $job->deliveryId === $lost->id);
+    }
+
+    public function test_webhook_retries_back_off_within_a_day(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response('', 503)]);
+        $this->freezeTime();
+        $delivery = $this->delivery($this->endpoint(User::factory()->create()), ['status' => 'pending']);
+
+        $total = 0;
+        foreach ([60, 600, 3_600, 21_600] as $expected) {
+            app(WebhookService::class)->deliver($delivery);
+            $wait = (int) now()->diffInSeconds($delivery->refresh()->next_attempt_at);
+            $this->assertGreaterThanOrEqual($expected * 0.8, $wait);
+            $this->assertLessThanOrEqual(min($expected * 1.2, 21_600), $wait);
+            $total += $wait;
+        }
+        $this->assertLessThan(86_400, $total);
+
+        app(WebhookService::class)->deliver($delivery);
+        $this->assertSame('failed', $delivery->refresh()->status);
+        Queue::assertPushed(DeliverWebhookJob::class, 4);
+    }
+
+    public function test_webhook_honours_a_bounded_retry_after(): void
+    {
+        Queue::fake();
+        $this->freezeSecond();
+        $endpoint = $this->endpoint(User::factory()->create());
+
+        foreach ([
+            '900' => 900,
+            '999999' => 21_600,
+            now()->addSeconds(1_200)->toRfc7231String() => 1_200,
+        ] as $header => $expected) {
+            Http::swap(new HttpFactory);
+            Http::fake(['*' => Http::response('', 429, ['Retry-After' => (string) $header])]);
+            $delivery = $this->delivery($endpoint, ['status' => 'pending']);
+            app(WebhookService::class)->deliver($delivery);
+            $this->assertSame($expected, (int) now()->diffInSeconds($delivery->refresh()->next_attempt_at));
+        }
+    }
+
+    public function test_webhook_is_not_repeated_when_the_receiver_rejects_it(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response('', 410)]);
+        $delivery = $this->delivery($this->endpoint(User::factory()->create()), ['status' => 'pending']);
+
+        app(WebhookService::class)->deliver($delivery);
+
+        $this->assertSame('failed', $delivery->refresh()->status);
+        $this->assertSame(1, $delivery->attempt_count);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_ai_run_is_retried_after_a_temporary_provider_problem(): void
+    {
+        config(['queue.default' => 'database']);
+        [$user, $aiRuns] = $this->aiReady();
+        $this->mock(GeminiClientInterface::class)
+            ->shouldReceive('generateStructured')->twice()
+            ->andReturnUsing(
+                fn () => throw new TransientProviderException('HTTP 503'),
+                fn (): array => ['raw_text' => '{"a":"ok"}', 'input_tokens' => 10, 'output_tokens' => 5],
+            );
+        $reserved = fn (): int => (int) AiTokenBudget::query()->where('scope', 'user:'.$user->id)->value('tokens_reserved');
+
+        $run = app(AiRunService::class)->submit($user, 'support.triage', 'hello');
+        $held = $reserved();
+
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->assertSame('queued', $run->refresh()->status);
+        $this->assertSame($held, $reserved(), 'The reservation is kept for the next attempt.');
+
+        $this->travel(6)->seconds();
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->assertSame('succeeded', $run->refresh()->status);
+        $this->assertSame(0, $reserved());
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_ai_run_fails_when_the_provider_stays_down_or_rejects_the_request(): void
+    {
+        config(['queue.default' => 'database']);
+        [$user] = $this->aiReady();
+        $failure = new TransientProviderException('HTTP 503');
+        $gemini = $this->mock(GeminiClientInterface::class);
+        $gemini->shouldReceive('generateStructured')->times(4)->andReturnUsing(function () use (&$failure): never {
+            throw $failure;
+        });
+
+        $run = app(AiRunService::class)->submit($user, 'support.triage', 'hello');
+        foreach (range(1, 3) as $attempt) {
+            $this->artisan('queue:work', ['--once' => true]);
+            $this->travel(16)->seconds();
+        }
+        $this->assertSame('provider_error', $run->refresh()->error_code);
+
+        $failure = new RuntimeException('HTTP 400');
+        $rejected = app(AiRunService::class)->submit($user, 'support.triage', 'other');
+        $this->artisan('queue:work', ['--once' => true]);
+        $this->assertSame('provider_error', $rejected->refresh()->error_code);
+        $this->assertSame(0, (int) AiTokenBudget::query()->where('scope', 'user:'.$user->id)->value('tokens_reserved'));
+    }
+
+    public function test_gemini_errors_are_classified(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin->value]);
+        app(RuntimeSettingsService::class)->set('gemini_api_key', 'test-key', $admin, 'Test', sudoConfirmed: true);
+
+        foreach ([429 => true, 503 => true, 400 => false, 403 => false] as $status => $transient) {
+            Http::swap(new HttpFactory);
+            Http::fake(['*' => Http::response([], $status)]);
+            try {
+                app(GeminiHttpClient::class)->embedText('model', 'text');
+                $this->fail('An error response must throw.');
+            } catch (RuntimeException $e) {
+                $this->assertSame($transient, $e instanceof TransientProviderException, "HTTP {$status}");
+            }
+        }
     }
 
     public function test_webhook_connects_only_to_the_address_that_was_validated(): void

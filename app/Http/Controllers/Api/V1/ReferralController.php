@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\SendReferralInviteRequest;
 use App\Models\ReferralConversion;
 use App\Models\ReferralInvite;
 use App\Models\User;
 use App\Services\ReferralService;
+use App\Support\Api\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -40,7 +42,7 @@ class ReferralController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = Pagination::perPage($request);
         $paginator = ReferralInvite::query()
             ->where('referrer_id', $user->id)
             ->orderByDesc('id')
@@ -59,19 +61,13 @@ class ReferralController extends Controller
                     : null,
                 'expires_at' => Carbon::parse($invite->expires_at)->toIso8601String(),
             ], $items),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 
-    public function sendInvite(Request $request, ReferralService $referrals): JsonResponse
+    public function sendInvite(SendReferralInviteRequest $request, ReferralService $referrals): JsonResponse
     {
-        $validated = $request->validate([
-            'email' => ['required', 'string', 'email', 'max:255'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();

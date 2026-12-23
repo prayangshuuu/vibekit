@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AcceptLegalRequest;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
 use App\Services\LegalService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 
@@ -44,14 +44,9 @@ class LegalController extends Controller
         ]);
     }
 
-    public function accept(Request $request, LegalService $legal): Response
+    public function accept(AcceptLegalRequest $request, LegalService $legal): Response
     {
-        $validated = $request->validate([
-            'terms_version' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'privacy_version' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'document_version_ids' => ['sometimes', 'array'],
-            'document_version_ids.*' => ['integer'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();

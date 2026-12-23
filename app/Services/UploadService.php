@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\MalwareScanner;
+use App\Enums\Module;
 use App\Jobs\ScanUploadJob;
 use App\Models\Upload;
 use App\Models\User;
@@ -63,6 +64,10 @@ class UploadService
             throw new ApiException(403, 'forbidden', 'Admin role is required for this upload purpose.');
         }
 
+        if ($purpose === 'ticket' && ! Module::Tickets->isOn()) {
+            throw new ApiException(403, 'feature_disabled', 'Support tickets are currently disabled.');
+        }
+
         $rawBytes = $file->get();
         if ($rawBytes === false) {
             throw ValidationException::withMessages(['file' => ['Unable to read uploaded file.']]);
@@ -82,7 +87,7 @@ class UploadService
             [$rawBytes, $detectedMime] = $this->normalizeImage($rawBytes, $detectedMime, $purpose === 'branding_favicon');
         }
 
-        $disk = 'local';
+        $disk = (string) config('vibekit.uploads.disk', 'local');
         $objectKey = 'uploads/'.date('Y/m').'/'.(string) Str::ulid();
         Storage::disk($disk)->put($objectKey, $rawBytes);
 
@@ -174,6 +179,15 @@ class UploadService
         );
     }
 
+    public function avatarUrl(User $user): ?string
+    {
+        $avatar = $user->avatar_upload_id === null
+            ? null
+            : Upload::query()->whereKey($user->avatar_upload_id)->where('status', 'ready')->first();
+
+        return $avatar === null ? null : $this->signedDownloadUrl($avatar);
+    }
+
     /**
      * Delete expired uploads that nothing uses: never scanned, quarantined, or ready but never attached.
      */
@@ -187,7 +201,7 @@ class UploadService
                 continue;
             }
 
-            $upload = Upload::query()->findOrFail($id);
+            $upload = Upload::query()->whereKey($id)->firstOrFail();
             Storage::disk($upload->disk)->delete($upload->object_key);
             $upload->delete();
             $count++;

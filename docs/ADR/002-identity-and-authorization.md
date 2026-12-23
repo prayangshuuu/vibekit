@@ -14,7 +14,7 @@ Socialite adapters use state, PKCE where supported, fixed callbacks and immutabl
 
 ## Access and lifecycle
 
-Only users with active status, current auth revision and current legal acceptance may use protected features. Each mutation applies policy plus token ability where available. Admin actions require a confirmed session; sensitive mutations require sudo and an audit reason. Serialize admin-role/status changes with a DB lock and enforce at least one verified, active, MFA-enrolled admin once bootstrapped. Provision initial admin out of band through a restricted one-time operator command and enrollment flow.
+Only users with active status, current auth revision and current legal acceptance may use protected features. Each mutation applies policy plus token ability where available. Admin actions require a confirmed session; sensitive mutations require an audit reason, and sudo when made through the API. The admin panel does not ask for sudo; it relies on the MFA sign-in. Serialize admin-role/status changes with a DB lock and enforce at least one verified, active, MFA-enrolled admin once bootstrapped. Provision initial admin out of band through a restricted one-time operator command and enrollment flow.
 
 Impersonation preserves the admin as the real principal and binds a 15-minute read-only effective user to a regenerated session. Allow only explicitly listed dashboard views and the exit action. Block API usage, credentials, exports, session/security views, outbound effects, and protected file access. Revalidate both principals on each request and deny nested/admin-target impersonation. Audit start/end and relevant denied actions.
 

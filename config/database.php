@@ -41,6 +41,8 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
+            // Take the write lock up front: a read that later turns into a write fails at once under concurrency.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

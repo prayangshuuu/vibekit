@@ -12,6 +12,7 @@ use App\Models\WebhookDelivery;
 use App\Services\AiRunService;
 use App\Services\DiagnosticsService;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -26,7 +27,9 @@ class Dashboard extends BaseDashboard
 
     public function getSubheading(): string
     {
-        return filament()->getBrandName().' admin — what needs attention, and how the platform is doing.';
+        $brand = filament()->getBrandName();
+
+        return ($brand instanceof Htmlable ? $brand->toHtml() : $brand).' admin — what needs attention, and how the platform is doing.';
     }
 
     /**

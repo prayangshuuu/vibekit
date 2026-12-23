@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Contracts\GeminiClientInterface;
 use App\Contracts\MalwareScanner;
+use App\Enums\Module;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Models\User;
 use App\Services\ClamAvScanner;
 use App\Services\GeminiHttpClient;
@@ -18,8 +20,11 @@ use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -48,6 +53,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Without these, /up answers 200 while every page fails.
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::select('SELECT 1');
+            Cache::get('health');
+        });
+
         Queue::before(function (): void {
             app(RuntimeSettingsService::class)->refreshIfStale();
         });
@@ -92,7 +103,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Scramble::configure()
-            ->routes(fn (Route $route): bool => Str::startsWith($route->uri, 'api/v1'));
+            ->routes(fn (Route $route): bool => Str::startsWith($route->uri, 'api/v1') && ! $this->hiddenFromDocs($route));
 
         Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {
             $openApi->secure(
@@ -130,5 +141,21 @@ class AppServiceProvider extends ServiceProvider
 
             $openApi->components->addSchema('ErrorResponse', Schema::fromType($errorEnvelope));
         });
+    }
+
+    /** The docs page leaves out modules that are off. The exported contract always lists every route. */
+    private function hiddenFromDocs(Route $route): bool
+    {
+        if (! request()->is('docs/api*')) {
+            return false;
+        }
+
+        foreach (Module::cases() as $module) {
+            if (! $module->isOn() && in_array(EnsureModuleEnabled::class.':'.$module->value, (array) $route->getAction('middleware'), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
