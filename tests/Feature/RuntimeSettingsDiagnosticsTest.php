@@ -23,7 +23,7 @@ class RuntimeSettingsDiagnosticsTest extends TestCase
         $settings = app(RuntimeSettingsService::class);
         $admin = User::factory()->create(['role' => UserRole::Admin->value]);
 
-        $this->assertSame('vibekit', $settings->get('branding_name'));
+        $this->assertSame(config('vibekit.branding.name'), $settings->get('branding_name'));
 
         $settings->set('branding_name', 'Acme Portal', $admin, 'Rebrand');
 

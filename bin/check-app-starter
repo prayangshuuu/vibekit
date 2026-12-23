@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Tests the scripts of the vibekit skill in a temporary clone.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+SOURCE="$PWD"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+git clone -q "$SOURCE" "$WORK/app"
+cd "$WORK/app"
+git remote set-url origin https://github.com/prayangshuuu/vibekit.git
+git config user.name 'Ada Example'
+git config user.email ada@example.com
+git config commit.gpgsign false
+git update-ref refs/tags/old-tag HEAD
+S=.agents/skills/vibekit/scripts
+
+bash $S/fresh-history.sh --yes 2>/dev/null && fail "the history was reset before renaming"
+for name in 'Vibekit 2' 'Test' '3D' 'a/b' 'Queue'; do
+    bash $S/rename.sh "$name" 2>/dev/null && fail "the name \"$name\" was accepted"
+done
+[ -z "$(git status --porcelain)" ] || fail "a refused name changed files"
+
+bash $S/only-me.sh
+bash $S/rename.sh 'Recipe Box'
+! git grep -Iil vibekit -- ':!.agents' ':!.claude' ':!.gitignore' || fail "the old name is left"
+[ -z "$(git ls-files --others --cached | grep -i vibekit | grep -vE '^\.(agents|claude)/')" ] || fail "a file still has the old name"
+grep -qx 'APP_NAME="Recipe Box"' .env.example || fail "the app name is not set"
+grep -q "config('recipebox\." app/Services/BrandingService.php && [ -f config/recipebox.php ] || fail "the config is not renamed"
+grep -q 'Ada Example' LICENSE && grep -q 'Prayangshu' LICENSE || fail "the license notices are wrong"
+git ls-files -z '*.php' | xargs -0 -n 40 -P 4 php -l >/dev/null || fail "a PHP file is broken"
+
+git add -A
+git commit -q -m "feat: rename" -m "Co-Authored-By: Claude <noreply@anthropic.com>" -m "Generated with [Claude Code](https://claude.com/claude-code)"
+[ "$(git log -1 --format=%B | grep -ciE 'claude|co-authored')" -eq 0 ] || fail "an agent is in the commit message"
+
+KEPT="$(git ls-files | grep -vE '^(\.agents|\.claude)/|^\.mcp\.json$|^(AGENTS|CLAUDE)\.md$|^docs/FIRST_FEATURE\.md$')"
+bash $S/fresh-history.sh --yes
+[ "$(git ls-files)" = "$KEPT" ] || { diff <(echo "$KEPT") <(git ls-files) || true; fail "files were lost or added"; }
+[ -z "$(git status --porcelain)" ] || fail "the working tree is not clean"
+[ -f AGENTS.md ] && [ -f $S/rename.sh ] || fail "local agent files were deleted"
+[ "$(git log --format='%an' | sort -u)" = 'Ada Example' ] || fail "someone else is in the history"
+[ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
+[ -z "$(git remote)" ] || fail "the vibekit remote is still there"
+git clone -q "$WORK"/app-before-*.bundle "$WORK/restored" 2>/dev/null || fail "the backup cannot be restored"
+git -C "$WORK/restored" cat-file -e "$(git -C "$SOURCE" rev-parse HEAD)" || fail "the backup misses the old history"
+
+echo "The app starter works."
