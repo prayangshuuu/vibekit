@@ -48,7 +48,6 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_START, fn (): View => view('filament.theme-sync'))
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): HtmlString => app(Vite::class)('resources/css/admin.css'))
             ->navigationItems([
-                NavigationItem::make('FAQ')->url('/faq')->icon(Heroicon::OutlinedQuestionMarkCircle)->sort(90),
                 NavigationItem::make('API Docs')->url('/docs/api')->icon(Heroicon::OutlinedBookOpen)->sort(91),
             ])
             ->userMenuItems([

@@ -9,7 +9,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ListRecords;
+use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
@@ -28,17 +28,32 @@ final class SensitiveAction
      */
     public static function make(string $name, Closure $run, array $fields = []): Action
     {
+        return self::forPage($name, function (User $admin, array $data, Action $action) use ($run): void {
+            /** @var TModel $record */
+            $record = $action->getRecord();
+            $run($admin, $record, $data);
+        }, $fields);
+    }
+
+    /**
+     * The same rules for a change that is not about one table row.
+     *
+     * @param  Closure(User, array<string, mixed>, Action): mixed  $run
+     * @param  list<Component>  $fields
+     */
+    public static function forPage(string $name, Closure $run, array $fields = []): Action
+    {
         return Action::make($name)
             ->requiresConfirmation()
             ->schema([
                 ...$fields,
                 Textarea::make('reason')->required()->maxLength(500)->helperText('Saved in the audit log.'),
             ])
-            ->mountUsing(function (Action $action, ?Schema $schema, ListRecords $livewire): void {
+            ->mountUsing(function (Action $action, ?Schema $schema, Page $livewire): void {
                 self::requireSudo($action, $livewire);
                 $schema?->fill();
             })
-            ->action(function (Action $action, Model $record, array $data, ListRecords $livewire) use ($run): void {
+            ->action(function (Action $action, array $data, Page $livewire) use ($run): void {
                 // Again on submit: the confirmation may have expired while the dialog was open.
                 self::requireSudo($action, $livewire);
 
@@ -46,7 +61,7 @@ final class SensitiveAction
                 $admin = auth()->user();
 
                 try {
-                    $run($admin, $record, $data);
+                    $run($admin, $data, $action);
                 } catch (ApiException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
                     $action->halt();
@@ -56,7 +71,7 @@ final class SensitiveAction
             });
     }
 
-    private static function requireSudo(Action $action, ListRecords $livewire): void
+    private static function requireSudo(Action $action, Page $livewire): void
     {
         if (app(SudoService::class)->isActive(request())) {
             return;

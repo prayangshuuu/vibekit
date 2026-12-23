@@ -8,6 +8,7 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 
 type RegisterForm = {
@@ -17,8 +18,14 @@ type RegisterForm = {
     password_confirmation: string;
 };
 
-export default function Register({ oauthProviders = [] }: { oauthProviders?: string[] }) {
-    const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
+interface RegisterProps {
+    oauthProviders?: string[];
+    turnstileSiteKey?: string | null;
+}
+
+export default function Register({ oauthProviders = [], turnstileSiteKey = null }: RegisterProps) {
+    const turnstile = useTurnstile(turnstileSiteKey, 'register');
+    const { data, setData, post, transform, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
         email: '',
         password: '',
@@ -27,8 +34,12 @@ export default function Register({ oauthProviders = [] }: { oauthProviders?: str
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+        transform(turnstile.addToken);
         post(route('register'), {
-            onFinish: () => reset('password', 'password_confirmation'),
+            onFinish: () => {
+                reset('password', 'password_confirmation');
+                turnstile.reset();
+            },
         });
     };
 
@@ -102,7 +113,9 @@ export default function Register({ oauthProviders = [] }: { oauthProviders?: str
                         <InputError message={errors.password_confirmation} />
                     </div>
 
-                    <Button type="submit" className="mt-2 w-full" tabIndex={5} disabled={processing}>
+                    {turnstile.widget(errors)}
+
+                    <Button type="submit" className="mt-2 w-full" tabIndex={5} disabled={processing || !turnstile.ready}>
                         {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
                         Create account
                     </Button>

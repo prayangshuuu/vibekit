@@ -3,6 +3,7 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -10,9 +11,11 @@ import { FormEventHandler } from 'react';
 interface OtpLoginProps {
     challengeId?: string | null;
     status?: string | null;
+    turnstileSiteKey?: string | null;
 }
 
-export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
+export default function OtpLogin({ challengeId, status, turnstileSiteKey = null }: OtpLoginProps) {
+    const turnstile = useTurnstile(turnstileSiteKey, 'otp');
     const issueForm = useForm({
         email: '',
     });
@@ -21,7 +24,8 @@ export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
 
     const submitIssue: FormEventHandler = (e) => {
         e.preventDefault();
-        issueForm.post('/login/otp');
+        issueForm.transform(turnstile.addToken);
+        issueForm.post('/login/otp', { onFinish: turnstile.reset });
     };
 
     const submitVerify: FormEventHandler = (e) => {
@@ -51,7 +55,8 @@ export default function OtpLogin({ challengeId, status }: OtpLoginProps) {
                     />
                     <InputError message={issueForm.errors.email} />
                 </div>
-                <Button type="submit" className="w-full" disabled={issueForm.processing}>
+                {turnstile.widget(issueForm.errors)}
+                <Button type="submit" className="w-full" disabled={issueForm.processing || !turnstile.ready}>
                     Send sign-in code
                 </Button>
             </form>

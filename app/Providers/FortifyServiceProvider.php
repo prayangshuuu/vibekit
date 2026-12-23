@@ -63,11 +63,13 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn () => Inertia::render('auth/login', [
             'canResetPassword' => true,
             'status' => session('status'),
+            'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
             'demoLoginEnabled' => DemoLoginController::isEnabled(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [
+            'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 

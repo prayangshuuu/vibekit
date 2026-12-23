@@ -321,3 +321,24 @@ a.vk-row:is(:hover, :focus-visible) {
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
 }
+
+.vk-badges {
+    align-items: center;
+}
+
+/* Setup hints hold URLs to copy, so they must never be cut off. */
+.vk-settings .vk-row-text > * {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Main buttons: solid, like the user app */
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined) {
+    background: var(--vk-strong);
+    color: var(--vk-on-strong);
+}
+
+.fi-body .fi-btn.fi-color-primary:not(.fi-outlined):hover {
+    opacity: 0.9;
+}

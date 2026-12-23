@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useApiAction } from '@/hooks/use-api-action';
+import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 import { passkeyProblem, provePasskey } from '@/lib/passkeys';
 
@@ -26,11 +27,13 @@ interface LoginProps {
     canResetPassword: boolean;
     demoLoginEnabled?: boolean;
     oauthProviders?: string[];
+    turnstileSiteKey?: string | null;
 }
 
-export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [] }: LoginProps) {
+export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [], turnstileSiteKey = null }: LoginProps) {
+    const turnstile = useTurnstile(turnstileSiteKey, 'login');
     const [demoRole, setDemoRole] = useState<'user' | 'admin' | null>(null);
-    const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
+    const { data, setData, post, transform, processing, errors, reset } = useForm<LoginForm>({
         email: '',
         password: '',
         remember: false,
@@ -60,8 +63,12 @@ export default function Login({ status, canResetPassword, demoLoginEnabled = fal
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+        transform(turnstile.addToken);
         post(route('login'), {
-            onFinish: () => reset('password'),
+            onFinish: () => {
+                reset('password');
+                turnstile.reset();
+            },
         });
     };
 
@@ -130,7 +137,9 @@ export default function Login({ status, canResetPassword, demoLoginEnabled = fal
                         <Label htmlFor="remember">Remember me</Label>
                     </div>
 
-                    <Button type="submit" className="mt-4 w-full" disabled={processing || demoRole !== null}>
+                    {turnstile.widget(errors)}
+
+                    <Button type="submit" className="mt-4 w-full" disabled={processing || demoRole !== null || !turnstile.ready}>
                         {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
                         Log in
                     </Button>

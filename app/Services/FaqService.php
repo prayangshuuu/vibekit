@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\FaqCategory;
 use App\Models\FaqItem;
 use App\Models\User;
+use App\Support\Api\ApiException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,56 @@ class FaqService
         return $category;
     }
 
+    /** The slug is part of public links, so it is set once and survives a rename. */
+    public function createCategory(string $name, int $sortOrder, bool $isPublished, User $actor): FaqCategory
+    {
+        $base = Str::limit(Str::slug($name), 90, '') ?: 'category';
+        $slug = $base;
+
+        for ($n = 2; FaqCategory::query()->where('slug', $slug)->exists(); $n++) {
+            $slug = $base.'-'.$n;
+        }
+
+        return $this->upsertCategory($slug, $name, $sortOrder, $isPublished, $actor);
+    }
+
+    /** Deleting a category would also delete its questions, so it has to be empty first. */
+    public function deleteCategory(FaqCategory $category, User $actor): void
+    {
+        DB::transaction(function () use ($category, $actor): void {
+            FaqCategory::query()->whereKey($category->id)->lockForUpdate()->firstOrFail();
+
+            if ($category->items()->exists()) {
+                throw new ApiException(409, 'faq_category_not_empty', 'Move or delete the questions in this category first.');
+            }
+
+            $category->delete();
+            $this->audit->record(
+                action: 'faq.category.deleted',
+                outcome: 'success',
+                actor: $actor,
+                subjectType: 'faq_category',
+                subjectId: (string) $category->id,
+                metadata: ['name' => $category->name],
+            );
+        });
+    }
+
+    public function deleteItem(FaqItem $item, User $actor): void
+    {
+        DB::transaction(function () use ($item, $actor): void {
+            $item->delete();
+            $this->audit->record(
+                action: 'faq.item.deleted',
+                outcome: 'success',
+                actor: $actor,
+                subjectType: 'faq_item',
+                subjectId: (string) $item->id,
+                metadata: ['question' => $item->question],
+            );
+        });
+    }
+
     public function createItem(
         FaqCategory $category,
         string $question,
@@ -80,8 +131,10 @@ class FaqService
         int $sortOrder,
         bool $isPublished,
         ?User $actor = null,
+        ?FaqCategory $category = null,
     ): FaqItem {
         $item->forceFill([
+            'category_id' => $category instanceof FaqCategory ? $category->id : $item->category_id,
             'question' => trim($question),
             'answer_markdown' => $answerMarkdown,
             'answer_html' => $this->sanitizeMarkdown($answerMarkdown),

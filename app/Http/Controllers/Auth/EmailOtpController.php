@@ -15,9 +15,10 @@ class EmailOtpController extends Controller
 {
     public const GENERIC_ISSUANCE_MESSAGE = 'If an eligible verified account exists for that email, we have sent a sign-in code.';
 
-    public function show(Request $request): Response
+    public function show(Request $request, TurnstileService $turnstile): Response
     {
         return Inertia::render('auth/otp-login', [
+            'turnstileSiteKey' => $turnstile->siteKey(),
             'challengeId' => $request->session()->get('otp_challenge_id'),
             'status' => $request->session()->get('status'),
         ]);
