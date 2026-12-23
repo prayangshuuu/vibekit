@@ -11,20 +11,20 @@ Input: the user's idea, or `continue`.
 
 `SKILL` below is the folder of this file. After phase 2 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
 
-The work is split over two sessions. The first one plans and writes all documents and prompts (phases 1 to 4). Then the user opens the new project folder, says `continue`, and the second one builds the app (phases 5 and 6).
+The work is split over two sessions. The first one plans and writes all documents and prompts (phases 1 to 4). Then the user opens the new project folder and writes `Execute prompt 1 - N`, and the second one builds the whole app (phases 5 and 6).
 
 ## Rules for the whole run
 
-- **Full auto mode.** Ask one message with at most the questions in phase 1, and nothing after that. Decide everything else yourself, choose what gives the best result in the time available, and write it down in `docs/PLAN.md`. Never ask who the app is for, what the first version should contain, whether it earns money or needs a mobile app, or whether a plan is fine.
+- **Full auto mode.** Ask one message with at most the questions in phase 1, and nothing after that until the app is finished. Decide everything else yourself, choose what gives the best result in the time available, and write it down in `docs/PLAN.md`. Never ask who the app is for, what the first version should contain, whether it earns money or needs a mobile app, or whether a plan is fine.
 - **The user may be a beginner.** Use plain language and no jargon. Give exact commands to copy. Solve technical problems yourself instead of describing them. After each phase, say in one to three sentences what is ready.
 - **Everything starts from the vibekit repository.** If it cannot be cloned, stop and say so. Never build the app from scratch, from memory or from another template instead.
 - **The user is the only author of commits.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
-- **Never push to vibekit's repository.** Never force push, spend money, deploy or make anything public unless the user asked for it.
+- **Never push to vibekit's repository.** Never force push, spend money, deploy, make anything public or delete the user's data unless they asked for it. Do not stop to ask either: leave that step out and list it at the end.
 - Never claim that something works if you did not see it work.
 
 ## Resume
 
-For `continue`, find the app first: the current folder, or a folder directly below or next to it that has `docs/PLAN.md`. If several match, take the one the user names or the one changed last, and say which.
+For `continue` or `Execute prompt X - Y`, find the app first: the current folder, or a folder directly below or next to it that has `docs/PLAN.md`. If several match, take the one the user names or the one changed last, and say which.
 
 - `docs/prompts/PROGRESS.md` exists: go to phase 5 and start with the first prompt that is not `done`.
 - Only `docs/PLAN.md` exists: finish phases 3 and 4.
@@ -77,18 +77,25 @@ The app name must start with a letter and may contain only letters, digits, spac
 
 If `rename.sh` refuses the name, use a close variant in the same folder and say so.
 
+With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts. Set free ports in `.env` first if the usual ones are taken.
+
 ## 3. Plan for the time available
 
 Get the current time with `date`. The available time decides the size of the app:
 
-| Time | Build prompts | Scope |
-|---|---|---|
-| Up to 8 hours | 3 to 4 | One user journey that works from start to end and looks finished |
-| Up to 3 days | 5 to 8 | The main journey, one feature people remember, and what a demo needs |
-| Up to 2 weeks | 8 to 14 | All must-have features, with unneeded template features removed |
-| Longer | 14 to 24 | A complete first version, ready for real users |
+| Time | Build prompts | Minutes each | Scope |
+|---|---|---|---|
+| Up to 3 hours | 6 to 10 | 5 to 15 | MVP: one user journey that works from start to end and looks finished |
+| Less than 8 hours | 10 to 15 | 15 to 30 | MVP: the main journey and one feature people remember |
+| 8 hours to 3 days | 15 to 20 | 30 to 120 | The main journey, the memorable feature and the most useful extras |
+| Up to 2 weeks | 20 to 30 | | All must-have features, with unneeded template features removed |
+| Longer | 24 to 40 | | A complete first version, ready for real users |
 
-Planning and documents may take about a tenth of the time. Keep the last fifth for testing, polish and the demo. A small app that works beats a big one that is half finished.
+**Always split the work into small chunks, even for one hour.** Less time means a smaller app and smaller chunks, never a few big prompts. Each prompt delivers one thing that can be seen working.
+
+**With less than 8 hours, build an MVP to win with, not a full version:** the main journey, the moment people remember, good looks and demo data. Use what vibekit already has, choose the simplest version of everything else, and put the rest under *later*.
+
+Planning and documents may take about a tenth of the time. Keep the last fifth for the final gates, polish and the demo.
 
 Write `docs/PLAN.md`:
 
@@ -103,7 +110,7 @@ Write `docs/PLAN.md`:
 
 If the idea does include a mobile app, everything it needs must be available in `/api/v1`, including signing in with a token: vibekit has no endpoint for that, so plan one.
 
-Then review the plan with fresh eyes. Give `docs/PLAN.md` and the idea to a new agent, without your own reasoning. If you cannot start one, reread both from the beginning in that role:
+Then review the plan with fresh eyes. With less than 3 hours, do it yourself in one pass. Otherwise, give `docs/PLAN.md` and the idea to a new agent, without your own reasoning. If you cannot start one, reread both from the beginning in that role:
 
 > You are a senior engineer and a hackathon judge reviewing this plan before anything is built. Can it be finished in the time given? Which must-have features are missing for the main journey to succeed? Check first use, empty and error states, permissions, abuse and privacy. What should be cut? What would make the demo more convincing? List only what matters, most important first.
 
@@ -111,11 +118,11 @@ Improve the plan yourself. Do not ask the user to approve it.
 
 ## 4. Write the documents and prompts, then hand over
 
-Follow [references/prompts.md](references/prompts.md). Review the set once: is every must-have feature covered by exactly one prompt, can each prompt be checked, and do all of them fit before the deadline? Commit the documents, and write `docs/prompts/PROGRESS.md` last, because it marks this phase as finished.
+Follow [references/prompts.md](references/prompts.md). Review the set once: is every must-have feature covered by exactly one prompt, can each prompt be checked, is each one small, and do all of them fit before the deadline? Commit the documents, and write `docs/prompts/PROGRESS.md` last, because it marks this phase as finished.
 
 If this session was started inside the project folder, say in a few lines what will be built and go on with phase 5.
 
-Otherwise **stop here** and tell the user to switch to the project. A new session in that folder has the right rules and an empty context. Fill in this message, with the real absolute path and the commands for the agent they use (in Codex, `$vibekit continue`):
+Otherwise **stop here** and tell the user to switch to the project. A new session in that folder has the right rules and an empty context. Fill in this message, with the real absolute path and the real number of prompts:
 
 > **App Name is planned and ready to build.**
 >
@@ -128,34 +135,23 @@ Otherwise **stop here** and tell the user to switch to the project. A new sessio
 > 1. Make sure Docker Desktop is running.
 > 2. Open a new terminal and go to the folder: `cd "/full/path/to/repo-name"`
 > 3. Start your agent there: `claude`. If you started this session with a flag that skips permission prompts, use it again.
-> 4. Type: `/vibekit continue`
+> 4. Type: `Execute prompt 1 - N`
 >
-> It builds N prompts, one after the other, until your deadline: date and time.
+> That is all. It builds, checks and finishes everything without asking you anything. Your deadline: date and time. If it is ever interrupted, type the same line again.
 
 ## 5. Build
 
-Read `docs/prompts/MASTER_PROMPT.md`. If Docker is not running, start it or tell the user how. Then, for each prompt in order:
+`Execute prompt 1 - 20` means: carry out all of these prompts, in order, without stopping. `continue` means all that are not `done`. Skip prompts that are already `done`.
 
-1. Compare `date` with the deadline in `PROGRESS.md`. If the work is behind, move *should* features to *later*, starting with the least important, and update `PROGRESS.md`. Never cut tests of permissions, the last prompt or the demo. If the deadline has passed, finish what is open, do the last prompt and say what was left out.
-2. Mark the prompt `doing`.
-3. Carry it out. Use a new agent for each prompt if you can, so that the context stays small, and check its result yourself, in the browser if you have one.
-4. Run `./bin/ci`. If there is a GitHub repository, push. With up to 3 days, go on while GitHub Actions runs and fix a failure as soon as you see it. With more time, wait until it passes.
-5. Write the report, mark the prompt `done`, and tell the user in one or two sentences what they can now try.
-
-Continue with the next prompt without asking. If something is in the way, keep going:
-
-- **A key or account is missing:** build the feature so that the app runs without it, with sample data that is clearly marked as such, and add it to the list for the user.
-- **A check still fails after three different fixes:** note it in the report, go on with work that does not depend on it, and come back to it. Never hide it.
-- **A choice is open:** take the simplest option that fits the plan and note it under *Decisions*.
-
-Stop only if nothing useful can be done without the user, or if the next step would spend money, publish something or destroy data.
+Read `docs/prompts/MASTER_PROMPT.md` and follow its *Auto mode* section. It holds the complete rules for the build, so that they also apply in an agent that does not have this skill. If the range includes the last prompt, go on with phase 6.
 
 ## 6. Finish
 
-Run `./bin/ci` and the browser tests, and go through `docs/DEMO.md` as a new user would. Then tell the user, briefly:
+Everything must have been checked in the last prompt: `./bin/ci`, the browser tests, GitHub Actions if there is a repository, and `docs/DEMO.md` clicked through as a new user would. Run what is missing and fix what fails before you deliver. Then tell the user, briefly:
 
 - How to start the app, and how to sign in as a demo user and as an admin.
 - How to give the demo.
 - Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).
-- Honestly, what is unfinished or untested.
+- What you left out because it costs money, publishes something or needs their account, with the exact next step.
+- Honestly, what is unfinished, failing or untested.
 - If it is for a hackathon: check the rules on templates and AI tools, and name them in the submission where the rules ask for it. The app started from vibekit, an open source template (MIT), and was built with a coding agent. Never write in a document that everything was made from scratch.

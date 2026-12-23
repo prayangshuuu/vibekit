@@ -51,6 +51,7 @@ bash $S/rename.sh 'Recipe Box'
 grep -qx 'APP_NAME="Recipe Box"' .env.example || fail "the app name is not set"
 grep -q "config('recipebox\." app/Services/BrandingService.php && [ -f config/recipebox.php ] || fail "the config is not renamed"
 grep -q 'Ada Example' LICENSE && grep -q 'Prayangshu' LICENSE || fail "the license notices are wrong"
+! grep -q 'Starting a new app\|skill below' AGENTS.md && grep -q 'Execute prompt' AGENTS.md && grep -q '^## Laravel Boost' AGENTS.md || fail "AGENTS.md is not ready for the new app"
 git ls-files -z '*.php' | xargs -0 -n 40 -P 4 php -l >/dev/null || fail "a PHP file is broken"
 
 git add -A

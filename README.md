@@ -135,10 +135,13 @@ The time decides how much gets built:
 
 | Time | What you get |
 |---|---|
-| Up to 8 hours | One user journey that works from start to end and looks finished |
-| Up to 3 days | The main journey, one feature people remember, and a demo |
+| Up to 3 hours | An MVP: one user journey that works from start to end and looks finished |
+| Less than 8 hours | An MVP with one feature people remember |
+| 8 hours to 3 days | The main journey, the memorable feature and the most useful extras |
 | Up to 2 weeks | All must-have features, without the parts of vibekit you do not need |
 | Longer | A complete first version, ready for real users |
+
+Even a one-hour build is split into small prompts, so there is always something working to show.
 
 ### 4. Switch to your project
 
@@ -149,13 +152,15 @@ cd toolshare
 claude --dangerously-skip-permissions
 ```
 
-Then type:
+Then type one line, with the number of prompts it told you:
 
 ```text
-/vibekit continue
+Execute prompt 1 - 20
 ```
 
-It builds the app one prompt at a time, checks the clock before each one, and cuts the least important features first if time runs short. If it ever stops, type `/vibekit continue` again.
+That is all. It builds everything without asking you anything, looks at each part working before the next one, and cuts the least important features first if time runs short. Before it delivers, it runs all tests and quality checks. Builds of 8 hours or more also run them along the way.
+
+If it is ever interrupted, type the same line again. It skips what is done.
 
 ### 5. Show it
 
@@ -213,7 +218,7 @@ You are a senior software engineer. Check docs/PLAN.md. Are we missing any must-
 <summary><strong>4. Make it yours</strong></summary>
 
 ```text
-For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/SKILL.md, then "The first prompt" in .agents/skills/vibekit/references/prompts.md:
+For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/SKILL.md, then "The first prompts" in .agents/skills/vibekit/references/prompts.md:
 
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
@@ -227,7 +232,7 @@ For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/
 <summary><strong>5. Write the build prompts</strong></summary>
 
 ```text
-Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. The first prompt described there is already done, so leave it out. Build nothing yet, only write complete, production-ready documents:
+Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. The first prompts described there are already done, so leave them out. Build nothing yet, only write complete, production-ready documents:
 
 1. The PRD, architecture decision records, API spec and schema spec in docs/.
 2. docs/prompts/MASTER_PROMPT.md, docs/prompts/PROGRESS.md and the work in chunks: docs/prompts/prompt_1.md, prompt_2.md and so on. After each one, a summary goes into docs/prompt_reports/prompt_report_1.md and so on. Git must ignore both folders and every other file that belongs to coding agents.
@@ -235,7 +240,8 @@ Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follo
 
 Rules for the prompts:
 - Commit after each finished task, even a small one, in Conventional Commits style (feat: ..., fix: ...). I am the only author. Never add yourself as co-author.
-- Run ./bin/ci before every push. GitHub Actions must be 100% green before the next task starts.
+- Split the work into many small prompts, even if there is only one hour.
+- With less than 8 hours, build an MVP and run ./bin/ci, the browser tests and GitHub Actions in the last prompt. With more time, also run ./bin/ci before every push.
 - Update the documentation after each prompt.
 - Never start prompt 2 before prompt 1 is finished.
 ```
@@ -246,10 +252,10 @@ Rules for the prompts:
 <summary><strong>6. Build it</strong></summary>
 
 ```text
-Read docs/prompts/MASTER_PROMPT.md and carry out the first prompt in docs/prompts/PROGRESS.md that is not done.
+Execute prompt 1 - 20
 ```
 
-Send it again until all prompts are done. A new session for each prompt gives the best results.
+Use the number of your last prompt. If it is interrupted, send the same line again.
 
 </details>
 

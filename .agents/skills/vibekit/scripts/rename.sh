@@ -26,6 +26,9 @@ git rm -q --ignore-unmatch .github/workflows/starter.yml bin/check-app-starter
 git rm -rq --ignore-unmatch docs/images
 git mv config/vibekit.php "config/$SLUG.php"
 
+# The new app is not a template anymore.
+perl -0pi -e 's/^## Starting a new app\n.*?(?=^## )//ms; s/ These files exist only in apps that were planned with the skill below\.//' AGENTS.md
+
 export NAME SLUG
 FILES=()
 while IFS= read -r file; do FILES+=("$file"); done < <(git grep -Iil vibekit -- ':!LICENSE' ':!.agents' ':!.claude' ':!.gitignore')
