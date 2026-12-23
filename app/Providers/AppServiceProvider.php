@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Contracts\GeminiClientInterface;
 use App\Models\User;
+use App\Services\GeminiHttpClient;
 use App\Services\ReferralService;
 use App\Services\RuntimeSettingsService;
 use Dedoc\Scramble\Scramble;
@@ -32,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Scramble::ignoreDefaultRoutes();
         $this->app->singleton(RuntimeSettingsService::class);
+        $this->app->bind(GeminiClientInterface::class, GeminiHttpClient::class);
     }
 
     /**

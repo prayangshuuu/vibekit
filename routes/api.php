@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Api\V1\AdminReferralController;
 use App\Http\Controllers\Api\V1\AdminTicketController;
 use App\Http\Controllers\Api\V1\AdminUserController;
+use App\Http\Controllers\Api\V1\AiRunController;
 use App\Http\Controllers\Api\V1\BrandingController;
 use App\Http\Controllers\Api\V1\FaqController;
 use App\Http\Controllers\Api\V1\LegalController;
@@ -73,6 +74,16 @@ Route::prefix('v1')
                 Route::get('/webhooks/{endpoint}/deliveries/{delivery}', [WebhookController::class, 'showDelivery'])
                     ->middleware(RequireAbilityOrSession::class.':webhooks:read')
                     ->name('api.v1.webhooks.deliveries.show');
+
+                Route::get('/ai/runs', [AiRunController::class, 'index'])
+                    ->middleware(RequireAbilityOrSession::class.':ai:read')
+                    ->name('api.v1.ai.runs.index');
+                Route::get('/ai/runs/{run}', [AiRunController::class, 'show'])
+                    ->middleware(RequireAbilityOrSession::class.':ai:read')
+                    ->name('api.v1.ai.runs.show');
+                Route::post('/ai/runs', [AiRunController::class, 'store'])
+                    ->middleware(RequireAbilityOrSession::class.':ai:run')
+                    ->name('api.v1.ai.runs.store');
             });
 
             Route::middleware([RequireFirstPartySession::class, EnsureCurrentAuthRevision::class])->group(function (): void {
