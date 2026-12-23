@@ -1,4 +1,4 @@
-FROM php:8.4-cli-bookworm AS php-base
+FROM php:8.6-cli-bookworm AS php-base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
