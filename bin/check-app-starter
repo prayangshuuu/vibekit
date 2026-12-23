@@ -20,6 +20,7 @@ cd "$WORK"
 [ "$(bash "$GET" 'App' | tail -1)" = "$(pwd -P)/app" ] || [ -d app ] || fail "the template was not cloned"
 bash "$GET" 'App' 2>/dev/null && fail "an existing folder was reused"
 VIBEKIT_URL="$WORK/missing.git" bash "$GET" 'Other' 2>/dev/null && fail "it went on without the template"
+[ "$(bash "$GET" 'Named App' 'my-repo' | tail -1 | xargs basename)" = my-repo ] || fail "the repo name was not used for the folder"
 cd app
 git remote set-url origin https://github.com/prayangshuuu/vibekit.git
 git config user.name 'Ada Example'

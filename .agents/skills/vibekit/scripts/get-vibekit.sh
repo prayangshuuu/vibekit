@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Finds or clones the vibekit template for a new app. The last line of the output is the folder to work in.
 # An untouched clone is used as it is. Anything else, such as a clone with your own work, is left alone.
-# Usage: get-vibekit.sh "My App"
+# Usage: get-vibekit.sh "My App" [repo-name]   The folder gets the repo name, or the app name without one.
 set -euo pipefail
 
-NAME="${1:?Usage: get-vibekit.sh \"My App\"}"
+NAME="${1:?Usage: get-vibekit.sh \"My App\" [repo-name]}"
+REPO="${2:-$NAME}"
 URL="${VIBEKIT_URL:-https://github.com/prayangshuuu/vibekit.git}"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
 command -v git >/dev/null || fail "Git is not installed. Get it from https://git-scm.com."
-FOLDER="$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')"
-[ -n "$FOLDER" ] || fail "\"$NAME\" cannot be used as a folder name."
+FOLDER="$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')"
+[ -n "$FOLDER" ] || fail "\"$REPO\" cannot be used as a folder name."
 
 untouched_clone() {
     [ -f config/vibekit.php ] && [ -d .git ] &&

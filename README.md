@@ -82,23 +82,31 @@ To add a single feature to vibekit, see [Build your first feature](docs/FIRST_FE
 
 ## How to vibecode your idea
 
-You need [Git](https://git-scm.com), [Docker](https://www.docker.com/products/docker-desktop/) and one coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
+Made for hackathons, and for people who have never built an app before. You bring an idea and a deadline, and your coding agent plans and builds the app to fit.
 
-### The short way
+### Before you start
 
-**1. Install the vibekit skill** (needs [Node.js](https://nodejs.org)):
+Install these once:
+
+- [Git](https://git-scm.com)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), and open it
+- [Node.js](https://nodejs.org)
+- One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google)
+- Optional: the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`, to get a private GitHub repository for your app
+
+### 1. Install the vibekit skill
+
+Open a terminal and run:
 
 ```bash
 npx skills add prayangshuuu/vibekit -g
 ```
 
-The skill clones this repository for every app you start, and does not work without it. If you would rather not install anything, clone the repo yourself and open your agent in it. The skill is included:
+If you installed it before, get the newest version with `npx skills update vibekit -g`.
 
-```bash
-git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
-```
+### 2. Open your agent
 
-**2. Open your agent without permission prompts:**
+Go to the folder where you keep your projects and start the agent. These commands let it work without asking for permission at every step:
 
 | Agent | Command |
 |---|---|
@@ -109,21 +117,62 @@ git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
 > [!WARNING]
 > In this mode the agent runs any command without asking, with access to your files and accounts. Use a virtual machine, or a computer without important data. Without the flag everything below still works, but you have to approve each step.
 
-**3. Tell it your idea:**
+### 3. Tell it your idea
+
+Copy this and fill it in:
 
 ```text
-/vibekit My idea is an app where neighbours lend each other tools
+/vibekit
+My idea is: an app where neighbours lend each other tools
+App name: ToolShare
+Repo name: toolshare
+Time: 24 hours
 ```
 
-In Codex, write `$vibekit` instead of `/vibekit`.
+In Codex, write `$vibekit` instead of `/vibekit`. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
 
-It asks a few questions once and then does the rest: it clones vibekit, renames the project, replaces the Git history with commits by you, writes `docs/PLAN.md`, has a second agent look for missing must-have features, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
+The time decides how much gets built:
 
-Building a whole app takes hours and uses a lot of your agent's quota. The old Git history is saved next to your folder, and nothing is ever pushed to vibekit.
+| Time | What you get |
+|---|---|
+| Up to 8 hours | One user journey that works from start to end and looks finished |
+| Up to 3 days | The main journey, one feature people remember, and a demo |
+| Up to 2 weeks | All must-have features, without the parts of vibekit you do not need |
+| Longer | A complete first version, ready for real users |
 
-### Step by step
+### 4. Switch to your project
+
+When the plan, documents and build prompts are ready, the agent stops and shows you the folder of your new app. Open a new terminal, go there and start your agent again:
+
+```bash
+cd toolshare
+claude --dangerously-skip-permissions
+```
+
+Then type:
+
+```text
+/vibekit continue
+```
+
+It builds the app one prompt at a time, checks the clock before each one, and cuts the least important features first if time runs short. If it ever stops, type `/vibekit continue` again.
+
+### 5. Show it
+
+At the end you have an app with demo data, a three-minute demo script in `docs/DEMO.md`, and a list of what is still open, such as API keys that only you can add.
+
+> [!TIP]
+> Many hackathons have rules about templates and AI tools. Read them before you start, and name vibekit and your agent in your submission if they ask for it.
+
+Good to know: building an app uses a lot of your agent's quota. Your app gets its own Git history with you as the only author, the old one is saved next to your folder, and nothing is ever pushed to vibekit.
+
+### Step by step, without the skill
 
 Do the same yourself if you want to decide after each step. Clone the repo, open your agent in it, then send these messages in order.
+
+```bash
+git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
+```
 
 <details>
 <summary><strong>1. Run the project</strong></summary>
@@ -140,10 +189,11 @@ Read AGENTS.md. Run this project, fix all configuration problems and tell me how
 ```text
 Help me plan an app: {your idea}
 My app name: {your app name}
+Time until it must be ready: {for example 24 hours}
 
 I will use this Laravel + PostgreSQL boilerplate. It has full auth (email, OTP, 2FA, passkeys, OAuth), profile management (data export, account deletion, sessions, API tokens, HMAC webhooks), user and admin roles with dashboards and impersonation, support tickets, FAQ, notifications, referrals, encrypted runtime settings, branding, feature flags, audit logs, a REST API with OpenAPI, and Gemini AI with pgvector RAG and guardrails.
 
-List all features my app requires and which existing ones are not necessary. There will be a Flutter app, so the REST API must be ready for it, including sign-in.
+List all features my app requires and which existing ones are not necessary. Choose only what can be finished in that time. Make the other decisions yourself and list them in the plan.
 
 Write the plan to docs/PLAN.md. Do not change any code yet.
 ```
@@ -163,12 +213,12 @@ You are a senior software engineer. Check docs/PLAN.md. Are we missing any must-
 <summary><strong>4. Make it yours</strong></summary>
 
 ```text
-Follow step 5 of phase 1, then phases 4 and 5 of .agents/skills/vibekit/SKILL.md for the app in docs/PLAN.md:
+For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/SKILL.md, then "The first prompt" in .agents/skills/vibekit/references/prompts.md:
 
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
 - Delete the previous commits and commit everything again under my name with the current time.
-- Remove the features that the plan does not need.
+- Hide or remove the features that the plan does not need.
 ```
 
 </details>
@@ -177,10 +227,10 @@ Follow step 5 of phase 1, then phases 4 and 5 of .agents/skills/vibekit/SKILL.md
 <summary><strong>5. Write the build prompts</strong></summary>
 
 ```text
-Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. Build nothing yet, only write complete, production-ready documents:
+Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. The first prompt described there is already done, so leave it out. Build nothing yet, only write complete, production-ready documents:
 
 1. The PRD, architecture decision records, API spec and schema spec in docs/.
-2. docs/prompts/MASTER_PROMPT.md and the work in chunks: docs/prompts/prompt_1.md, prompt_2.md and so on. After each one, a summary goes into docs/prompt_reports/prompt_report_1.md and so on. Git must ignore both folders and every other file that belongs to coding agents.
+2. docs/prompts/MASTER_PROMPT.md, docs/prompts/PROGRESS.md and the work in chunks: docs/prompts/prompt_1.md, prompt_2.md and so on. After each one, a summary goes into docs/prompt_reports/prompt_report_1.md and so on. Git must ignore both folders and every other file that belongs to coding agents.
 3. A short README with a summary and instructions that links to the larger documents.
 
 Rules for the prompts:
@@ -196,10 +246,10 @@ Rules for the prompts:
 <summary><strong>6. Build it</strong></summary>
 
 ```text
-Read docs/prompts/MASTER_PROMPT.md and carry out docs/prompts/prompt_1.md.
+Read docs/prompts/MASTER_PROMPT.md and carry out the first prompt in docs/prompts/PROGRESS.md that is not done.
 ```
 
-Then `prompt_2.md`, and so on until the last one. A new session for each prompt gives the best results.
+Send it again until all prompts are done. A new session for each prompt gives the best results.
 
 </details>
 

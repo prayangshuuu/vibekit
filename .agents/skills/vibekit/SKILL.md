@@ -1,6 +1,7 @@
 ---
 name: vibekit
-description: Builds the user's app from an idea, starting from the vibekit Laravel, React and PostgreSQL template. Clones https://github.com/prayangshuuu/vibekit, plans the app, renames the project, recommits it under the user's name, removes unneeded features, writes the build prompts and runs them one by one. Use only when the user explicitly invokes vibekit with an app idea, or asks it to continue. Never use it for ordinary work on existing code.
+description: Builds the user's app from an idea, starting from the vibekit Laravel, React and PostgreSQL template. Asks only for the app name, repo name and available time, then works on its own - clones https://github.com/prayangshuuu/vibekit, renames it, recommits it under the user's name, writes a plan, documents and build prompts that fit the time, and builds the app prompt by prompt. Made for hackathons and beginners. Use only when the user explicitly invokes vibekit with an app idea, or asks it to continue. Never use it for ordinary work on existing code.
+argument-hint: "My idea is ... | App name: ... | Repo name: ... | Time: ..."
 disable-model-invocation: true
 ---
 
@@ -8,40 +9,62 @@ disable-model-invocation: true
 
 Input: the user's idea, or `continue`.
 
-The user may not be a programmer. Use plain language, make technical decisions yourself, and say what you did after each phase in two or three sentences. Work through all phases without asking for permission to go on, except where a step below says to stop.
+`SKILL` below is the folder of this file. After phase 2 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
 
-`SKILL` below is the folder of this file. After phase 1 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
+The work is split over two sessions. The first one plans and writes all documents and prompts (phases 1 to 4). Then the user opens the new project folder, says `continue`, and the second one builds the app (phases 5 and 6).
 
 ## Rules for the whole run
 
+- **Full auto mode.** Ask one message with at most the questions in phase 1, and nothing after that. Decide everything else yourself, choose what gives the best result in the time available, and write it down in `docs/PLAN.md`. Never ask who the app is for, what the first version should contain, whether it earns money or needs a mobile app, or whether a plan is fine.
+- **The user may be a beginner.** Use plain language and no jargon. Give exact commands to copy. Solve technical problems yourself instead of describing them. After each phase, say in one to three sentences what is ready.
 - **Everything starts from the vibekit repository.** If it cannot be cloned, stop and say so. Never build the app from scratch, from memory or from another template instead.
-- **The user is the only author.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
-- **Never push to vibekit's repository**, and never force push without asking.
+- **The user is the only author of commits.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
+- **Never push to vibekit's repository.** Never force push, spend money, deploy or make anything public unless the user asked for it.
 - Never claim that something works if you did not see it work.
 
 ## Resume
 
-If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first prompt that is not `done`. If only `docs/PLAN.md` exists, find the first unfinished phase from the state of the repository. Never clone, rename or reset the history again for a project that was already renamed. If the current folder is not the app, look for it in the folders directly below.
+For `continue`, find the app first: the current folder, or a folder directly below or next to it that has `docs/PLAN.md`. If several match, take the one the user names or the one changed last, and say which.
 
-## 1. Ask, then clone
+- `docs/prompts/PROGRESS.md` exists: go to phase 5 and start with the first prompt that is not `done`.
+- Only `docs/PLAN.md` exists: finish phases 3 and 4.
+- Neither exists: the clone may be half prepared. Find the first unfinished step of phase 2 from the state of the repository.
 
-1. Check that Git and Docker are installed and Docker is running, and look at `git config user.name` and `git config user.email`. If something is missing, help the user set it up first.
-2. Ask everything you need in one message, at most 6 questions, each with a suggested answer:
-   - The app's name.
-   - What is unclear about the idea: who uses it, the one thing it must do well, whether it earns money.
-   - Whether a mobile app (such as Flutter) will use the API.
-   - Whether to create a **private** GitHub repository, and under which account.
+Never clone, rename or reset the history again for a project that was already renamed.
 
-   Show the name and email that all commits will carry. Wait for the answers. They are the go-ahead for the remaining phases.
-3. Get the template:
+## 1. Ask once
+
+Read the idea, app name, repo name and time from the user's message, in any wording or language. First check silently:
+
+- Git is installed. Install it or give the exact command if not.
+- `git config user.name` and `user.email` are set, or `gh auth status` succeeds. In the second case the scripts take the name from GitHub.
+- Docker is installed and running. Start it yourself if you can. The build needs it and planning does not, so go on without it and mention it in the handoff.
+
+Then ask **only for what is missing**, in one short message:
+
+> 1. What is your app called?
+> 2. What should the repo be called? I use it for the folder and for a private GitHub repository.
+> 3. How much time do you have until it must be ready? For example: 6 hours, 2 days, 2 weeks.
+>
+> Say "you choose" for anything you don't mind.
+
+Leave out every question that is already answered. Add "What is your idea?" only if there is none, and "Which name and email should your commits carry?" only if neither Git nor GitHub knows them. If nothing is missing, ask nothing and start.
+
+After the reply, go on without a second round. If something is still open, choose a short, memorable app name, make the repo name from the app name, and assume 24 hours. "Fast" also means 24 hours. If the user wants no GitHub repository, note it in the plan.
+
+The app name must start with a letter and may contain only letters, digits, spaces, dots and hyphens. If it does not fit, use the closest name that does and say so.
+
+## 2. Make the project theirs
+
+1. Get the template:
 
    ```bash
-   bash SKILL/scripts/get-vibekit.sh "App Name"
+   bash SKILL/scripts/get-vibekit.sh "App Name" "repo-name"
    ```
 
-   The last line it prints is the project folder. Work only there from now on, with absolute paths if your tools do not keep the current folder. If it fails, **stop**.
-4. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
-5. Make it the user's project before anything else, so that they never see the template's commits:
+   The last line it prints is the project folder. Work only there from now on, with absolute paths if your tools do not keep the current folder. If the folder already exists, use a similar repo name. If cloning fails, **stop**.
+2. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
+3. Rename it and give it its own history, so that the user never sees the template's commits:
 
    ```bash
    bash SKILL/scripts/only-me.sh
@@ -52,54 +75,87 @@ If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first 
 
    This deletes the template's history in the new folder only and commits everything again as the user, dated now. The old history is saved next to the folder. Check it: `git log --format='%an <%ae> %ad'` may only show the user and today. If it shows anyone else, stop.
 
-## 2. Plan
+If `rename.sh` refuses the name, use a close variant in the same folder and say so.
+
+## 3. Plan for the time available
+
+Get the current time with `date`. The available time decides the size of the app:
+
+| Time | Build prompts | Scope |
+|---|---|---|
+| Up to 8 hours | 3 to 4 | One user journey that works from start to end and looks finished |
+| Up to 3 days | 5 to 8 | The main journey, one feature people remember, and what a demo needs |
+| Up to 2 weeks | 8 to 14 | All must-have features, with unneeded template features removed |
+| Longer | 14 to 24 | A complete first version, ready for real users |
+
+Planning and documents may take about a tenth of the time. Keep the last fifth for testing, polish and the demo. A small app that works beats a big one that is half finished.
 
 Write `docs/PLAN.md`:
 
-- The idea in three sentences, the users and the main user journey.
-- Must-have features for the first version, each with a reason, and a separate list for later.
-- A table of every feature vibekit already has, marked **keep**, **change** or **remove**, with the reason. They are: email, OTP, 2FA, passkey and OAuth sign-in; profile, data export, account deletion, sessions; API tokens; HMAC webhooks; user and admin roles, impersonation; support tickets; FAQ; legal documents; notifications; referrals; runtime settings, branding, feature switches; audit log; REST API with OpenAPI; Gemini AI with pgvector search and guardrails; uploads with malware scanning.
-- Data model, main API endpoints and pages.
-- Risks, costs and outside services, with what each needs from the user.
+- **Facts:** app name, repo name, folder, start time, deadline with time zone, and whether to create a GitHub repository.
+- **Idea:** three sentences, the users, the problem and the main user journey.
+- **What makes it win:** the one moment in the demo that people will remember, and why this is better than what exists. If the user gave a hackathon theme, rules or judging criteria, connect every feature to them. Use AI only where it makes the app better.
+- **Decisions:** everything you chose for the user, one line each, so that they can change it later. Unless the idea says otherwise: one organisation per installation, no online payments, a website that works well on phones, no separate mobile app.
+- **Features:** *must*, *should* and *later*. Must-have features have to fit in about half of the time. Everything that can be cut is *should*.
+- **Existing features:** a table with **keep**, **change**, **hide** or **remove**. They are: email, OTP, 2FA, passkey and OAuth sign-in; profile, data export, account deletion, sessions; API tokens; HMAC webhooks; user and admin roles, impersonation; support tickets; FAQ; legal documents; notifications; referrals; runtime settings, branding, feature switches; audit log; REST API with OpenAPI; Gemini AI with pgvector search and guardrails; uploads with malware scanning. With up to 3 days, **hide** what is not needed (switch it off and take it out of the navigation), because removing it costs time and earns nothing. With more time, **remove** it. Keep sign-in, roles, audit log, account deletion and the REST API.
+- **Data model, main API endpoints and pages.**
+- **Risks and outside services:** what each needs from the user, and how the app works without it.
 
-Keep sign-in, roles, audit log, account deletion and the REST API unless the idea clearly makes them pointless. If there is a mobile app, everything it needs must be available in `/api/v1`, including signing in with a token: vibekit has no endpoint for that, so plan one.
+If the idea does include a mobile app, everything it needs must be available in `/api/v1`, including signing in with a token: vibekit has no endpoint for that, so plan one.
 
-## 3. Review the plan with fresh eyes
+Then review the plan with fresh eyes. Give `docs/PLAN.md` and the idea to a new agent, without your own reasoning. If you cannot start one, reread both from the beginning in that role:
 
-Give `docs/PLAN.md` and the idea to a new agent, without your own reasoning. If you cannot start one, reread both from the beginning in that role:
+> You are a senior engineer and a hackathon judge reviewing this plan before anything is built. Can it be finished in the time given? Which must-have features are missing for the main journey to succeed? Check first use, empty and error states, permissions, abuse and privacy. What should be cut? What would make the demo more convincing? List only what matters, most important first.
 
-> You are a senior software engineer reviewing this plan before anything is built. Which must-have features are missing for real users to succeed with this app? Check first use, empty and error states, permissions, abuse, payments, notifications, privacy and law, support, operations and what the mobile app needs. Which planned features are unnecessary? List only what matters, most important first.
+Improve the plan yourself. Do not ask the user to approve it.
 
-Add what is right and record what you rejected and why. Then show the user the final feature list.
+## 4. Write the documents and prompts, then hand over
 
-## 4. Make it run and look like theirs
+Follow [references/prompts.md](references/prompts.md). Review the set once: is every must-have feature covered by exactly one prompt, can each prompt be checked, and do all of them fit before the deadline? Commit the documents, and write `docs/prompts/PROGRESS.md` last, because it marks this phase as finished.
 
-1. Start the app with `./bin/setup`, fix what does not start, and run `composer update --lock` (inside the `web` container if Composer is not installed).
-2. Extend `README.md` with what the app does, and keep it short. Update the tagline in the branding config, the package description in `composer.json`, `SECURITY.md`, `docs/PRD.md` and `public/logo.svg` with a simple mark for the app.
-3. `git grep -i vibekit` must find nothing except in `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
-4. Commit.
+If this session was started inside the project folder, say in a few lines what will be built and go on with phase 5.
 
-## 5. Remove what the plan does not need
+Otherwise **stop here** and tell the user to switch to the project. A new session in that folder has the right rules and an empty context. Fill in this message, with the real absolute path and the commands for the agent they use (in Codex, `$vibekit continue`):
 
-Remove one feature at a time: routes, controllers, services, models, jobs, pages, navigation, admin screens, settings, tests and documentation. Because the app has no users yet, also remove its migrations instead of adding new ones that drop tables. Search for leftovers after each one, run `./bin/check` and commit. When all are gone, run `npm run api:types` and `./bin/ci`.
+> **App Name is planned and ready to build.**
+>
+> You get: the must-have features in three to five short lines.
+> I decided: the two or three decisions they are most likely to want to change. Everything is in `docs/PLAN.md`.
+> Commits are made as: name and email.
+>
+> **Now switch to your project:**
+>
+> 1. Make sure Docker Desktop is running.
+> 2. Open a new terminal and go to the folder: `cd "/full/path/to/repo-name"`
+> 3. Start your agent there: `claude`. If you started this session with a flag that skips permission prompts, use it again.
+> 4. Type: `/vibekit continue`
+>
+> It builds N prompts, one after the other, until your deadline: date and time.
 
-If the user wanted a GitHub repository, create it with `gh repo create <name> --private --source . --push` and wait until GitHub Actions passes.
+## 5. Build
 
-## 6. Write the build prompts
+Read `docs/prompts/MASTER_PROMPT.md`. If Docker is not running, start it or tell the user how. Then, for each prompt in order:
 
-Follow [references/prompts.md](references/prompts.md). Review the set once: is every must-have feature of the plan covered by exactly one prompt, and can each prompt be checked?
+1. Compare `date` with the deadline in `PROGRESS.md`. If the work is behind, move *should* features to *later*, starting with the least important, and update `PROGRESS.md`. Never cut tests of permissions, the last prompt or the demo. If the deadline has passed, finish what is open, do the last prompt and say what was left out.
+2. Mark the prompt `doing`.
+3. Carry it out. Use a new agent for each prompt if you can, so that the context stays small, and check its result yourself, in the browser if you have one.
+4. Run `./bin/ci`. If there is a GitHub repository, push. With up to 3 days, go on while GitHub Actions runs and fix a failure as soon as you see it. With more time, wait until it passes.
+5. Write the report, mark the prompt `done`, and tell the user in one or two sentences what they can now try.
 
-## 7. Build
+Continue with the next prompt without asking. If something is in the way, keep going:
 
-For each prompt in order:
+- **A key or account is missing:** build the feature so that the app runs without it, with sample data that is clearly marked as such, and add it to the list for the user.
+- **A check still fails after three different fixes:** note it in the report, go on with work that does not depend on it, and come back to it. Never hide it.
+- **A choice is open:** take the simplest option that fits the plan and note it under *Decisions*.
 
-1. Mark it `doing` in `PROGRESS.md`.
-2. Carry it out. Use a new agent for each prompt if you can, so that the context stays small, and check its result yourself.
-3. Run `./bin/ci`, push, and wait for GitHub Actions if there is a repository.
-4. Write the report, mark the prompt `done`, and tell the user in one or two sentences what they can now try.
+Stop only if nothing useful can be done without the user, or if the next step would spend money, publish something or destroy data.
 
-Continue with the next prompt without asking. **Stop and ask** only if you need something only the user has, such as a payment account, if a decision would cost money or publish something, or if the same check still fails after three different fixes.
+## 6. Finish
 
-## 8. Finish
+Run `./bin/ci` and the browser tests, and go through `docs/DEMO.md` as a new user would. Then tell the user, briefly:
 
-Run `./bin/ci` and the browser tests, and use the app as a new user would. Then tell the user how to start it, how to become admin, which keys they still have to add, how to deploy it (`docs/DEPLOYMENT.md`), and honestly what is unfinished or untested.
+- How to start the app, and how to sign in as a demo user and as an admin.
+- How to give the demo.
+- Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).
+- Honestly, what is unfinished or untested.
+- If it is for a hackathon: check the rules on templates and AI tools, and name them in the submission where the rules ask for it. The app started from vibekit, an open source template (MIT), and was built with a coding agent. Never write in a document that everything was made from scratch.
