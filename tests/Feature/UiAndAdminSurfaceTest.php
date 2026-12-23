@@ -113,4 +113,10 @@ class UiAndAdminSurfaceTest extends TestCase
             ->assertDontSee('Finished')
             ->assertSee('System health');
     }
+
+    public function test_inertia_visits_learn_where_a_redirect_ended(): void
+    {
+        $this->get('/login', ['X-Inertia' => 'true'])->assertHeader('X-Response-Path', '/login');
+        $this->get('/login')->assertHeaderMissing('X-Response-Path');
+    }
 }

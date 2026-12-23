@@ -25,6 +25,11 @@ class AttachRequestId
         $response = $next($request);
         $response->headers->set('X-Request-Id', $requestId);
 
+        // Inertia follows redirects without saying where they ended, which app.tsx needs for pages outside the React app.
+        if ($request->hasHeader('X-Inertia')) {
+            $response->headers->set('X-Response-Path', '/'.ltrim($request->path(), '/'));
+        }
+
         if ($request->is('api/v1/*') && ! $response->headers->has('Cache-Control')) {
             $response->headers->set('Cache-Control', 'no-store');
         }
