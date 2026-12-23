@@ -98,7 +98,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('viewApiDocs', function (?User $user = null): bool {
-            if (! app()->isProduction()) {
+            // The public demo links to the docs from its menu, and they only describe the API.
+            if (! app()->isProduction() || PublicDemo::isEnabled()) {
                 return true;
             }
 

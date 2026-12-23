@@ -161,4 +161,13 @@ class PublicDemoTest extends TestCase
         $owner->update(['name' => 'Owner']);
         $this->assertSame('Owner', $owner->refresh()->name);
     }
+
+    public function test_the_api_docs_are_public_only_while_the_demo_is_on(): void
+    {
+        $this->get('/docs/api')->assertOk();
+        $this->get('/docs/api/v1.json')->assertOk();
+
+        config(['vibekit.demo.public_login' => false]);
+        $this->get('/docs/api')->assertForbidden();
+    }
 }
