@@ -49,7 +49,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 EXPOSE 8000
 CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
 
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 
 WORKDIR /app
 COPY package.json package-lock.json ./
