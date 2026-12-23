@@ -116,6 +116,12 @@ test('login offers sign-up and demo accounts only when they are available', () =
     expect(screen.getByText('Sign up')).toBeTruthy();
     click('Demo Admin');
     expect(inertia.routerPost).toHaveBeenCalledWith('/login.demo', { role: 'admin' }, expect.anything());
+    expect(screen.queryByText(/Demo Admin can view everything/)).toBeNull();
+});
+
+test('login says that the demo admin is read-only on a public site', () => {
+    render(<Login canResetPassword demoLoginEnabled demoAdminReadOnly />);
+    expect(screen.getByText(/Demo Admin can view everything/)).toBeTruthy();
 });
 
 test('registration sends every field and then clears both passwords', () => {

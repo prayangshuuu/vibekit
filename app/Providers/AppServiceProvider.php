@@ -11,6 +11,7 @@ use App\Services\ClamAvScanner;
 use App\Services\GeminiHttpClient;
 use App\Services\ReferralService;
 use App\Services\RuntimeSettingsService;
+use App\Support\PublicDemo;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Schema;
@@ -53,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        PublicDemo::register();
+
         // Without these, /up answers 200 while every page fails.
         Event::listen(DiagnosingHealth::class, function (): void {
             DB::select('SELECT 1');

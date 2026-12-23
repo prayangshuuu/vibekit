@@ -28,11 +28,19 @@ interface LoginProps {
     status?: string;
     canResetPassword: boolean;
     demoLoginEnabled?: boolean;
+    demoAdminReadOnly?: boolean;
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
 }
 
-export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [], turnstileSiteKey = null }: LoginProps) {
+export default function Login({
+    status,
+    canResetPassword,
+    demoLoginEnabled = false,
+    demoAdminReadOnly = false,
+    oauthProviders = [],
+    turnstileSiteKey = null,
+}: LoginProps) {
     const isOn = useModules();
     const turnstile = useTurnstile(turnstileSiteKey, 'login');
     const [demoRole, setDemoRole] = useState<'user' | 'admin' | null>(null);
@@ -187,6 +195,11 @@ export default function Login({ status, canResetPassword, demoLoginEnabled = fal
                                 Demo Admin
                             </Button>
                         </div>
+                        {demoAdminReadOnly && (
+                            <p className="text-muted-foreground text-center text-xs">
+                                Demo Admin can view everything but not change it. The demo accounts are shared, so don't enter personal details.
+                            </p>
+                        )}
                     </div>
                 )}
 

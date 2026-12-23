@@ -16,6 +16,7 @@ use App\Services\OAuthService;
 use App\Services\SessionMetadataService;
 use App\Services\SignInEventService;
 use App\Services\TurnstileService;
+use App\Support\PublicDemo;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -67,6 +68,7 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => session('status'),
             'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
             'demoLoginEnabled' => DemoLoginController::isEnabled(),
+            'demoAdminReadOnly' => PublicDemo::isEnabled(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 

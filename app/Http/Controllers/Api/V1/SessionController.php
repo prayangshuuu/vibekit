@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Support\Api\ApiException;
 use App\Support\Api\CursorPaginator;
+use App\Support\PublicDemo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -33,7 +34,7 @@ class SessionController extends Controller
                 'occurred_at' => Carbon::parse($event->occurred_at)->toIso8601String(),
                 'device' => $event->device,
                 'browser' => $event->browser,
-                'ip' => $event->ip_address,
+                'ip' => PublicDemo::isShared($user) ? 'Hidden' : $event->ip_address,
                 'method' => $event->method,
                 'status' => $event->status,
             ],
@@ -57,7 +58,7 @@ class SessionController extends Controller
             ->where('user_id', $user->id)
             ->orderByDesc('last_activity')
             ->get()
-            ->map(function (object $row) use ($currentSessionId): array {
+            ->map(function (object $row) use ($currentSessionId, $user): array {
                 $opaqueId = is_string($row->opaque_id ?? null) && $row->opaque_id !== ''
                     ? $row->opaque_id
                     : (string) Str::ulid();
@@ -74,7 +75,7 @@ class SessionController extends Controller
                     'id' => $opaqueId,
                     'device' => str_contains(strtolower($ua), 'mobile') ? 'Mobile' : 'Desktop',
                     'browser' => str_contains($ua, 'Chrome/') ? 'Chrome' : (str_contains($ua, 'Firefox/') ? 'Firefox' : 'Browser'),
-                    'ip' => $row->ip_address,
+                    'ip' => PublicDemo::isShared($user) ? 'Hidden' : $row->ip_address,
                     'last_active_at' => Carbon::createFromTimestamp((int) $row->last_activity)->toIso8601String(),
                     'current' => $currentSessionId !== null && $row->id === $currentSessionId,
                 ];

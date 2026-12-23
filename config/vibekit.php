@@ -25,6 +25,8 @@ return [
     'demo_mode' => (bool) env('DEMO_MODE', false),
 
     'demo' => [
+        // Shows the demo buttons on a public site. Anyone can use them, so the demo admin is read-only there.
+        'public_login' => (bool) env('PUBLIC_DEMO_LOGIN', false),
         'user_email' => env('DEMO_USER_EMAIL', 'demo.user@vibekit.local'),
         'admin_email' => env('DEMO_ADMIN_EMAIL', 'demo.admin@vibekit.local'),
         'password' => env('DEMO_USER_PASSWORD', 'password'),

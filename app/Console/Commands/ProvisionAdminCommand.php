@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Support\PublicDemo;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -56,6 +57,8 @@ class ProvisionAdminCommand extends Command
                 ->where('role', UserRole::Admin->value)
                 ->where('status', 'active')
                 ->whereNull('deleted_at')
+                // Anyone can create the public demo admin, so it must not lock the owner out.
+                ->when(PublicDemo::isEnabled(), fn ($query) => $query->where('email_normalized', '!=', config('vibekit.demo.admin_email')))
                 ->lockForUpdate()
                 ->exists();
 
