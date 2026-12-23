@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasskeyController as ApiPasskeyController;
+use App\Http\Controllers\Api\V1\PrivacyController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\SessionController;
@@ -88,6 +89,13 @@ Route::prefix('v1')
 
             Route::middleware([RequireFirstPartySession::class, EnsureCurrentAuthRevision::class])->group(function (): void {
                 Route::post('/me/legal-acceptances', [LegalController::class, 'accept'])->name('api.v1.me.legal-acceptances');
+
+                Route::middleware(RequireSudo::class)->group(function (): void {
+                    Route::get('/me/exports', [PrivacyController::class, 'indexExports'])->name('api.v1.me.exports.index');
+                    Route::post('/me/exports', [PrivacyController::class, 'storeExport'])->name('api.v1.me.exports.store');
+                    Route::get('/me/exports/{export}/download', [PrivacyController::class, 'downloadExport'])->name('api.v1.me.exports.download');
+                    Route::post('/me/deletion', [PrivacyController::class, 'requestDeletion'])->name('api.v1.me.deletion');
+                });
 
                 Route::middleware(EnsureLegalAccepted::class)->group(function (): void {
                     Route::patch('/me', [ProfileController::class, 'update'])->name('api.v1.me.update');
