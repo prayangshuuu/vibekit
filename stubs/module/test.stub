@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{{ Model }};
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class {{ Model }}Test extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PATH = '/api/v1/{{ path }}';
+
+    public function test_owner_can_create_list_update_and_delete(): void
+    {
+        $user = $this->signIn();
+
+        $id = $this->postJson(self::PATH, ['name' => 'First', 'description' => 'Details'])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'First')
+            ->json('data.id');
+        $this->assertDatabaseHas('{{ table }}', ['id' => $id, 'user_id' => $user->id]);
+        $this->assertDatabaseHas('audit_events', ['action' => '{{ snake }}.created', 'subject_id' => $id]);
+
+        $this->getJson(self::PATH)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 1);
+        $this->patchJson(self::PATH."/{$id}", ['name' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed')
+            ->assertJsonPath('data.description', 'Details');
+
+        $this->deleteJson(self::PATH."/{$id}")->assertNoContent();
+        $this->assertDatabaseMissing('{{ table }}', ['id' => $id]);
+    }
+
+    public function test_records_of_another_user_look_missing(): void
+    {
+        ${{ model }} = {{ Model }}::factory()->create();
+        $path = self::PATH."/{${{ model }}->id}";
+        $this->signIn();
+
+        $this->getJson(self::PATH)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($path)->assertNotFound();
+        $this->patchJson($path, ['name' => 'Taken'])->assertNotFound();
+        $this->deleteJson($path)->assertNotFound();
+        $this->assertModelExists(${{ model }});
+    }
+
+    public function test_input_is_validated_and_sign_in_is_required(): void
+    {
+        $this->getJson(self::PATH)->assertUnauthorized();
+
+        $this->signIn();
+        $this->postJson(self::PATH, ['name' => ''])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'validation_failed');
+    }
+
+    public function test_page_is_shown(): void
+    {
+        $this->withoutVite();
+        $this->signIn();
+        $this->get('/{{ path }}')->assertOk();
+    }
+
+    private function signIn(): User
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->withHeader('Referer', (string) config('app.url'));
+
+        return $user;
+    }
+}

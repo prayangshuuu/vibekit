@@ -285,6 +285,7 @@ class PrivacyService
             UserTotpCredential::query()->where('user_id', $user->id)->delete();
             RecoveryCode::query()->where('user_id', $user->id)->delete();
             Passkey::query()->where('user_id', $user->id)->delete();
+            // make:module adds new modules above this line.
 
             $locked->forceFill([
                 'status' => 'purged',

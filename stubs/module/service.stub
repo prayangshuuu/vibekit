@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\{{ Model }};
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class {{ Model }}Service
+{
+    public function __construct(private readonly AuditService $audit) {}
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function create(User $owner, array $attributes): {{ Model }}
+    {
+        return DB::transaction(function () use ($owner, $attributes): {{ Model }} {
+            ${{ model }} = {{ Model }}::query()->create([...$attributes, 'user_id' => $owner->id]);
+            $this->record('created', $owner, ${{ model }});
+
+            return ${{ model }};
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function update(User $actor, {{ Model }} ${{ model }}, array $attributes): {{ Model }}
+    {
+        return DB::transaction(function () use ($actor, ${{ model }}, $attributes): {{ Model }} {
+            ${{ model }}->update($attributes);
+            $this->record('updated', $actor, ${{ model }});
+
+            return ${{ model }};
+        });
+    }
+
+    public function delete(User $actor, {{ Model }} ${{ model }}): void
+    {
+        DB::transaction(function () use ($actor, ${{ model }}): void {
+            ${{ model }}->delete();
+            $this->record('deleted', $actor, ${{ model }});
+        });
+    }
+
+    private function record(string $action, User $actor, {{ Model }} ${{ model }}): void
+    {
+        $this->audit->record(
+            action: "{{ snake }}.{$action}",
+            actor: $actor,
+            subjectType: '{{ snake }}',
+            subjectId: (string) ${{ model }}->id,
+        );
+    }
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Generates a module in the project and checks that it works. For CI: it leaves the generated files behind.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+[ "${CI:-}" = true ] || { echo "This changes the project, so it only runs with CI=true." >&2; exit 1; }
+
+php artisan make:module "project tasks"
+php artisan migrate --force
+npm run api:types
+./vendor/bin/pint --test
+./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+npm run lint:check
+npm run format:check
+npm run types
+./vendor/bin/phpunit tests/Feature/ProjectTaskTest.php
+npx --no-install vitest run resources/js/__tests__/project-tasks.test.tsx

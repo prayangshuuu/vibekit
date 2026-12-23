@@ -122,6 +122,8 @@ Route::prefix('v1')
                         Route::post('/referrals/invites', [ReferralController::class, 'sendInvite'])->name('api.v1.referrals.invites.store');
                     });
 
+                    // make:module adds new modules above this line.
+
                     Route::middleware(RequireSudo::class)->group(function (): void {
                         Route::post('/webhooks', [WebhookController::class, 'store'])->name('api.v1.webhooks.store');
                         Route::patch('/webhooks/{endpoint}', [WebhookController::class, 'update'])->name('api.v1.webhooks.update');
