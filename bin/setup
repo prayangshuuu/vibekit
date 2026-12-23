@@ -116,6 +116,22 @@ echo "==> Verifying pgvector extension and Redis connectivity"
 [ "$(docker compose exec -T db psql -U "${DB_USERNAME:-vibekit}" -d "${DB_DATABASE:-vibekit}" -tAc "SELECT extname FROM pg_extension WHERE extname = 'vector';" | tr -d '\r')" = vector ]
 [ "$(docker compose exec -T redis redis-cli ping | tr -d '\r')" = PONG ]
 
+echo "==> Opening the app"
+for page in /up /login; do
+    WORKS=false
+    for _ in $(seq 1 15); do
+        if docker compose exec -T web curl -fsS -m 10 -o /dev/null "http://127.0.0.1:8000$page" 2>/dev/null; then
+            WORKS=true
+            break
+        fi
+        sleep 1
+    done
+    if ! $WORKS; then
+        echo "Error: the app started, but $page does not open. Details: docker compose logs web, and storage/logs/laravel.log" >&2
+        exit 1
+    fi
+done
+
 echo ""
 echo "vibekit is ready!"
 echo "  App URL:      $APP_URL_LOCAL"
