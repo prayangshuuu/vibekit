@@ -86,11 +86,16 @@ You need [Git](https://git-scm.com), [Docker](https://www.docker.com/products/do
 
 ### The short way
 
-**1. Clone this repo** into a folder named after your app:
+**1. Install the vibekit skill** (needs [Node.js](https://nodejs.org)):
 
 ```bash
-git clone https://github.com/prayangshuuu/vibekit.git my-app
-cd my-app
+npx skills add prayangshuuu/vibekit -g
+```
+
+The skill clones this repository for every app you start, and does not work without it. If you would rather not install anything, clone the repo yourself and open your agent in it. The skill is included:
+
+```bash
+git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
 ```
 
 **2. Open your agent without permission prompts:**
@@ -112,13 +117,13 @@ cd my-app
 
 In Codex, write `$vibekit` instead of `/vibekit`.
 
-It asks a few questions once and then does the rest: it writes `docs/PLAN.md`, has a second agent look for missing must-have features, renames the project, replaces the Git history with commits by you, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
+It asks a few questions once and then does the rest: it clones vibekit, writes `docs/PLAN.md`, has a second agent look for missing must-have features, renames the project, replaces the Git history with commits by you, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
 
 Building a whole app takes hours and uses a lot of your agent's quota. The old Git history is saved next to your folder, and nothing is ever pushed to vibekit.
 
 ### Step by step
 
-Do the same yourself if you want to decide after each step. Clone the repo and open your agent as above, then send these messages in order.
+Do the same yourself if you want to decide after each step. Clone the repo, open your agent in it, then send these messages in order.
 
 <details>
 <summary><strong>1. Run the project</strong></summary>

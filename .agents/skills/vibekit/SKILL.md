@@ -1,6 +1,7 @@
 ---
 name: vibekit
-description: Turns a fresh vibekit clone into the user's own app, from idea to finished code. Plans the app, renames the project, resets its history, removes unneeded features, writes the build prompts and runs them one by one. Use only when the user explicitly invokes vibekit with an app idea, or asks it to continue. Never use it for ordinary work on the code.
+description: Builds the user's app from an idea, starting from the vibekit Laravel, React and PostgreSQL template. Clones https://github.com/prayangshuuu/vibekit, plans the app, renames the project, recommits it under the user's name, removes unneeded features, writes the build prompts and runs them one by one. Use only when the user explicitly invokes vibekit with an app idea, or asks it to continue. Never use it for ordinary work on existing code.
+disable-model-invocation: true
 ---
 
 # vibekit: from idea to app
@@ -9,23 +10,38 @@ Input: the user's idea, or `continue`.
 
 The user may not be a programmer. Use plain language, make technical decisions yourself, and say what you did after each phase in two or three sentences. Work through all phases without asking for permission to go on, except where a step below says to stop.
 
-`SKILL` below is the folder of this file. Read `AGENTS.md` for the project's commands and rules.
+`SKILL` below is the folder of this file. After phase 1 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
+
+## Rules for the whole run
+
+- **Everything starts from the vibekit repository.** If it cannot be cloned, stop and say so. Never build the app from scratch, from memory or from another template instead.
+- **The user is the only author.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
+- **Never push to vibekit's repository**, and never force push without asking.
+- Never claim that something works if you did not see it work.
 
 ## Resume
 
-If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first prompt that is not `done`. If only `docs/PLAN.md` exists, find the first unfinished phase from the state of the repository. Never repeat phase 4 on a project that was already renamed.
+If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first prompt that is not `done`. If only `docs/PLAN.md` exists, find the first unfinished phase from the state of the repository. Never repeat phase 4 on a project that was already renamed. If the current folder is not the app, look for it in the folders directly below.
 
-## 1. Check and ask
+## 1. Ask, then clone
 
-1. Look at `git status`, `git remote -v`, `git log -5`, `git config user.name` and `git config user.email`.
-2. **Stop and ask** if there are uncommitted changes, commits that are not in the template, or no Git name and email. Phase 4 deletes history, and this may not be a fresh clone.
-3. Ask everything you need in one message, at most 6 questions, each with a suggested answer:
+1. Check that Git and Docker are installed and Docker is running, and look at `git config user.name` and `git config user.email`. If something is missing, help the user set it up first.
+2. Ask everything you need in one message, at most 6 questions, each with a suggested answer:
    - The app's name.
    - What is unclear about the idea: who uses it, the one thing it must do well, whether it earns money.
    - Whether a mobile app (such as Flutter) will use the API.
    - Whether to create a **private** GitHub repository, and under which account.
 
-   Say in the same message that vibekit's commit history in this folder will be replaced, that a backup is saved next to the folder, and that nothing on vibekit's own GitHub repository changes. Wait for the answers. They are the go-ahead for the remaining phases.
+   Show the name and email that all commits will carry. Wait for the answers. They are the go-ahead for the remaining phases.
+3. Get the template:
+
+   ```bash
+   bash SKILL/scripts/get-vibekit.sh "App Name"
+   ```
+
+   The last line it prints is the project folder. Work only there from now on, with absolute paths if your tools do not keep the current folder. If it fails, **stop**.
+4. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
+5. Run `bash SKILL/scripts/only-me.sh` before the first commit.
 
 ## 2. Plan
 
@@ -52,24 +68,25 @@ Add what is right and record what you rejected and why. Then show the user the f
 In this order:
 
 1. `docker compose down` (without `-v`), because the containers are about to be renamed.
-2. `bash SKILL/scripts/only-me.sh`
-3. `bash SKILL/scripts/rename.sh "App Name"`
-4. Start the app with `./bin/setup`, fix what does not start, and run `composer update --lock` (inside the `web` container if Composer is not installed).
-5. Write a new, short `README.md` for the app. Update the tagline in the branding config, the package description in `composer.json`, `SECURITY.md`, `docs/PRD.md` and `public/logo.svg` with a simple mark for the app.
-6. `git grep -i vibekit` may only find this skill and `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
-7. Commit.
+2. `bash SKILL/scripts/rename.sh "App Name"`
+3. Start the app with `./bin/setup`, fix what does not start, and run `composer update --lock` (inside the `web` container if Composer is not installed).
+4. Write a new, short `README.md` for the app. Update the tagline in the branding config, the package description in `composer.json`, `SECURITY.md`, `docs/PRD.md` and `public/logo.svg` with a simple mark for the app.
+5. `git grep -i vibekit` may only find this skill and `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
+6. Commit.
 
 ## 5. Remove what the plan does not need
 
 Remove one feature at a time: routes, controllers, services, models, jobs, pages, navigation, admin screens, settings, tests and documentation. Because the app has no users yet, also remove its migrations instead of adding new ones that drop tables. Search for leftovers after each one, run `./bin/check` and commit. When all are gone, run `npm run api:types` and `./bin/ci`.
 
-Then reset the history:
+Then replace the template's history with new commits by the user, dated now. The script saves the old history next to the folder first:
 
 ```bash
 bash SKILL/scripts/fresh-history.sh --yes
 ```
 
-If the user wanted a GitHub repository, create it with `gh repo create <name> --private --source . --push` and wait until GitHub Actions passes. Never push to vibekit's repository, and never force push without asking.
+If the user wanted a GitHub repository, create it with `gh repo create <name> --private --source . --push` and wait until GitHub Actions passes.
+
+Check the result: `git log --format='%an <%ae> %ad'` may only show the user and today.
 
 ## 6. Write the build prompts
 

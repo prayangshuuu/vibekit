@@ -5,18 +5,36 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 SOURCE="$PWD"
 WORK="$(mktemp -d)"
+STARTED="$(date +%s)"
 trap 'rm -rf "$WORK"' EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-git clone -q "$SOURCE" "$WORK/app"
-cd "$WORK/app"
+# The template, as the skill would find it on GitHub.
+git clone -q --bare "$SOURCE" "$WORK/vibekit.git"
+git -C "$WORK/vibekit.git" update-ref refs/heads/main "$(git rev-parse HEAD)"
+export VIBEKIT_URL="$WORK/vibekit.git"
+GET="$SOURCE/.agents/skills/vibekit/scripts/get-vibekit.sh"
+
+cd "$WORK"
+[ "$(bash "$GET" 'App' | tail -1)" = "$(pwd -P)/app" ] || [ -d app ] || fail "the template was not cloned"
+bash "$GET" 'App' 2>/dev/null && fail "an existing folder was reused"
+VIBEKIT_URL="$WORK/missing.git" bash "$GET" 'Other' 2>/dev/null && fail "it went on without the template"
+cd app
 git remote set-url origin https://github.com/prayangshuuu/vibekit.git
 git config user.name 'Ada Example'
 git config user.email ada@example.com
 git config commit.gpgsign false
 git update-ref refs/tags/old-tag HEAD
 S=.agents/skills/vibekit/scripts
+
+# A clone with other branches or changes is somebody's work, so a new one is made next to it.
+bash "$GET" 'Second App' >/dev/null
+[ ! -d ../second-app ] || fail "an untouched clone was not used"
+echo change >>README.md
+bash "$GET" 'Third App' >/dev/null
+[ -d ../third-app ] || fail "a changed clone was reused"
+git checkout -q README.md
 
 bash $S/fresh-history.sh --yes 2>/dev/null && fail "the history was reset before renaming"
 for name in 'Vibekit 2' 'Test' '3D' 'a/b' 'Queue'; do
@@ -42,7 +60,8 @@ bash $S/fresh-history.sh --yes
 [ "$(git ls-files)" = "$KEPT" ] || { diff <(echo "$KEPT") <(git ls-files) || true; fail "files were lost or added"; }
 [ -z "$(git status --porcelain)" ] || fail "the working tree is not clean"
 [ -f AGENTS.md ] && [ -f $S/rename.sh ] || fail "local agent files were deleted"
-[ "$(git log --format='%an' | sort -u)" = 'Ada Example' ] || fail "someone else is in the history"
+[ "$(git log --format='%an %cn' | sort -u)" = 'Ada Example Ada Example' ] || fail "someone else is in the history"
+[ "$(git log --format='%at' | sort -n | head -1)" -ge "$STARTED" ] || fail "a commit has an old date"
 [ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
 [ -z "$(git remote)" ] || fail "the vibekit remote is still there"
 git clone -q "$WORK"/app-before-*.bundle "$WORK/restored" 2>/dev/null || fail "the backup cannot be restored"
