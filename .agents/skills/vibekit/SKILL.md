@@ -16,7 +16,8 @@ The work is split over two sessions. The first one plans and writes all document
 ## Rules for the whole run
 
 - **Full auto mode.** Ask one message with at most the questions in phase 1, and nothing after that until the app is finished. Decide everything else yourself, choose what gives the best result in the time available, and write it down in `docs/PLAN.md`. Never ask who the app is for, what the first version should contain, whether it earns money or needs a mobile app, or whether a plan is fine.
-- **The user may be a beginner.** Use plain language and no jargon. Give exact commands to copy. Solve technical problems yourself instead of describing them. After each phase, say in one to three sentences what is ready.
+- **A 10-year-old must be able to do this.** Write in the user's language, in short sentences, without technical words. Say "your app is saved", not "committed to main". Give one step at a time, with the exact text to copy and what they should see afterwards. Never show an error message and leave it to them: fix it, or say in one sentence what to click. After each phase, say in one to three sentences what is ready. If the user clearly is a developer, write normally.
+- **Keep young users safe.** Never ask for their age, full name, address, school or photos, and use invented people in demo data. If something needs an account, a payment or personal details, tell them to do it with a parent or another adult. Never ask for a password or key in the chat: say which line of `.env` it belongs in.
 - **Everything starts from the vibekit repository.** If it cannot be cloned, stop and say so. Never build the app from scratch, from memory or from another template instead.
 - **The user is the only author of commits.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
 - **Never push to vibekit's repository.** Never force push, spend money, deploy, make anything public or delete the user's data unless they asked for it. Do not stop to ask either: leave that step out and list it at the end.
@@ -34,11 +35,13 @@ Never clone, rename or reset the history again for a project that was already re
 
 ## 1. Ask once
 
-Read the idea, app name, repo name and time from the user's message, in any wording or language. First check silently:
+Read the idea, app name, repo name and time from the user's message, in any wording or language. Then check the computer:
 
-- Git is installed. Install it or give the exact command if not.
-- `git config user.name` and `user.email` are set, or `gh auth status` succeeds. In the second case the scripts take the name from GitHub.
-- Docker is installed and running. Start it yourself if you can. The build needs it and planning does not, so go on without it and mention it in the handoff.
+```bash
+bash SKILL/scripts/doctor.sh
+```
+
+Fix what you can yourself, such as starting Docker. Explain the rest one step at a time. Planning only needs Git, so if Docker is missing, give the download link, go on, and remind the user in the handoff.
 
 Then ask **only for what is missing**, in one short message:
 
@@ -48,9 +51,11 @@ Then ask **only for what is missing**, in one short message:
 >
 > Say "you choose" for anything you don't mind.
 
-Leave out every question that is already answered. Add "What is your idea?" only if there is none, and "Which name and email should your commits carry?" only if neither Git nor GitHub knows them. If nothing is missing, ask nothing and start.
+Leave out every question that is already answered. Add "What should your app do? One sentence is enough." only if there is no idea, with three fun examples and the option "surprise me". Add "Which name and email should I save your work under? A nickname is fine." only if the check says that they are missing. If nothing is missing, ask nothing and start.
 
 After the reply, go on without a second round. If something is still open, choose a short, memorable app name, make the repo name from the app name, and assume 24 hours. "Fast" also means 24 hours. If the user wants no GitHub repository, note it in the plan.
+
+**Any idea is good enough.** Turn a vague, tiny or huge one into something that can be built in the time: "an app for my cat" becomes a feeding and vet diary with photos, "like YouTube" becomes a video page for one club. Keep what the user is excited about, and never answer that an idea is too small, too big or unclear.
 
 The app name must start with a letter and may contain only letters, digits, spaces, dots and hyphens. If it does not fit, use the closest name that does and say so.
 
@@ -77,7 +82,7 @@ The app name must start with a letter and may contain only letters, digits, spac
 
 If `rename.sh` refuses the name, use a close variant in the same folder and say so.
 
-With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts. Set free ports in `.env` first if the usual ones are taken.
+With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts.
 
 ## 3. Plan for the time available
 
@@ -132,7 +137,7 @@ Otherwise **stop here** and tell the user to switch to the project. A new sessio
 >
 > **Now switch to your project:**
 >
-> 1. Make sure Docker Desktop is running.
+> 1. Open Docker Desktop and leave it open.
 > 2. Open a new terminal and go to the folder: `cd "/full/path/to/repo-name"`
 > 3. Start your agent there: `claude`. If you started this session with a flag that skips permission prompts, use it again.
 > 4. Type: `Execute prompt 1 - N`
@@ -149,7 +154,9 @@ Read `docs/prompts/MASTER_PROMPT.md` and follow its *Auto mode* section. It hold
 
 Everything must have been checked in the last prompt: `./bin/ci`, the browser tests, GitHub Actions if there is a repository, and `docs/DEMO.md` clicked through as a new user would. Run what is missing and fix what fails before you deliver. Then tell the user, briefly:
 
-- How to start the app, and how to sign in as a demo user and as an admin.
+- That the app is ready. Open it in their browser if you can, and give the address, the demo email and the password. Then how to sign in as an admin.
+- Three things to try first.
+- How to go on: open this folder, start the agent and say what to change in their own words, such as "make the buttons green", "add a page for my friends", "it is broken" or "undo that".
 - How to give the demo.
 - Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).
 - What you left out because it costs money, publishes something or needs their account, with the exact next step.

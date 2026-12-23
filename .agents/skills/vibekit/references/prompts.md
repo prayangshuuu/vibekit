@@ -39,7 +39,7 @@ The app must run after every prompt, and the main user journey must work from st
 
 **The first prompts** make the project run and look like the user's. Split these steps over 2 or 3 prompts:
 
-1. Start the app with `./bin/setup` and fix what does not start. If a port is taken, set a free one in `.env` (`COMPOSE_APP_PORT`, `COMPOSE_DB_PORT`, `COMPOSE_REDIS_PORT`, `COMPOSE_MAILPIT_SMTP_PORT`, `COMPOSE_MAILPIT_UI_PORT`). Never stop the user's other apps for it.
+1. Start the app with `./bin/setup` and fix what does not start. It chooses free ports itself and prints the address. Never stop the user's other apps.
 2. Run `composer update --lock`, because the package name changed.
 3. Give the app its own look: colors, tagline in the branding config, landing page, and `public/logo.svg` with a simple mark. Update the package description in `composer.json` and `SECURITY.md`.
 4. `git grep -i vibekit` must find nothing except in `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
@@ -71,7 +71,7 @@ Copy this section into `MASTER_PROMPT.md` and fill in which kind of build it is:
 > - A choice is open: take the simplest option that fits the plan and note it in `docs/PLAN.md`.
 > - Something still fails after three different fixes: note it in the report, go on with other work, and come back before the final gates. Never hide it.
 > - A step would spend money, deploy, publish something or delete the owner's data: leave it out and list it at the end.
-> - Deliver only what you checked. At the end, say how to start the app, how to sign in, how to give the demo, and what is unfinished or failing.
+> - Deliver only what you checked. Write for someone who has never programmed. At the end, open the app in the browser if you can, and say how to start the app, how to sign in, how to give the demo, and what is unfinished or failing.
 
 ## Rules for every prompt
 

@@ -41,6 +41,15 @@ Leave the `// make:module` comments in place: they mark where the command adds c
 
 After each change run `./bin/check`, and run `./bin/ci` before opening a pull request.
 
+## If the user is not a programmer
+
+They may be a child or have never coded. Answer in their language, in short sentences without technical words, and do the technical work yourself.
+
+- **"Start my app":** run `./bin/setup`, then open the address it prints.
+- **"It is broken":** read the logs, reproduce the problem, fix it and check it in the browser. Do not ask for error messages that you can find yourself.
+- **"Change ...":** make the change, look at the result and say where to see it. Commit it, so that it can be undone.
+- **"Undo that":** use `git revert`, which keeps the history. Never delete data without saying so first.
+
 ## Building from prompts
 
 When the user writes `Execute prompt 1 - 20`, read `docs/prompts/MASTER_PROMPT.md` and carry out `docs/prompts/prompt_1.md` to `prompt_20.md` in order, following its *Auto mode* section, which also decides when to run which checks. Skip those that `docs/prompts/PROGRESS.md` marks as `done`. Do not stop or ask between prompts. These files exist only in apps that were planned with the skill below.

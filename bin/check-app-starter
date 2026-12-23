@@ -17,6 +17,7 @@ export VIBEKIT_URL="$WORK/vibekit.git"
 GET="$SOURCE/.agents/skills/vibekit/scripts/get-vibekit.sh"
 
 cd "$WORK"
+bash "$SOURCE/.agents/skills/vibekit/scripts/doctor.sh" >/dev/null || fail "the computer check failed"
 [ "$(bash "$GET" 'App' | tail -1)" = "$(pwd -P)/app" ] || [ -d app ] || fail "the template was not cloned"
 bash "$GET" 'App' 2>/dev/null && fail "an existing folder was reused"
 VIBEKIT_URL="$WORK/missing.git" bash "$GET" 'Other' 2>/dev/null && fail "it went on without the template"

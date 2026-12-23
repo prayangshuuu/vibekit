@@ -11,6 +11,16 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
     exit 1
 fi
 
+if ! docker info >/dev/null 2>&1; then
+    echo "==> Docker is not running. Trying to start it"
+    [ "$(uname -s)" != Darwin ] || open -a Docker 2>/dev/null || true
+    for _ in $(seq 1 60); do
+        docker info >/dev/null 2>&1 && break
+        sleep 2
+    done
+    docker info >/dev/null 2>&1 || { echo "Error: open Docker Desktop, wait until it is running, and run ./bin/setup again." >&2; exit 1; }
+fi
+
 if [ ! -f .env ]; then
     echo "==> Creating .env from .env.example"
     cp .env.example .env
@@ -32,6 +42,43 @@ MAIL_HOST_VAL="$(grep -E '^MAIL_HOST=' .env | cut -d'=' -f2- | tr -d '"' | tr -d
 if [ -n "$MAIL_HOST_VAL" ] && [ "$MAIL_HOST_VAL" != "127.0.0.1" ] && [ "$MAIL_HOST_VAL" != "localhost" ] && [ "$MAIL_HOST_VAL" != "mailpit" ]; then
     echo "Error: Refusing local setup with non-loopback MAIL_HOST='$MAIL_HOST_VAL'." >&2
     exit 1
+fi
+
+# If another app already uses a port, take the next free one and remember it in .env.
+env_value() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2- | tr -d "\"' "; }
+set_env() {
+    if grep -qE "^$1=" .env; then
+        sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak
+    else
+        # The file may not end with a new line.
+        [ -z "$(tail -c 1 .env)" ] || echo >>.env
+        echo "$1=$2" >>.env
+    fi
+}
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+choose_port() {
+    local name="$1" service="$2" inside="$3" port start
+    port="${!name:-$(env_value "$name")}"
+    port="${port:-$4}"
+    if [ -z "$(docker compose port "$service" "$inside" 2>/dev/null)" ]; then
+        start="$port"
+        while port_in_use "$port"; do port=$((port + 1)); done
+        if [ "$port" != "$start" ]; then
+            echo "==> Port $start is used by another app, so $service uses $port"
+            set_env "$name" "$port"
+        fi
+    fi
+    export "$name=$port"
+}
+choose_port COMPOSE_APP_PORT web 8000 8000
+choose_port COMPOSE_DB_PORT db 5432 5432
+choose_port COMPOSE_REDIS_PORT redis 6379 6379
+choose_port COMPOSE_MAILPIT_SMTP_PORT mailpit 1025 1025
+choose_port COMPOSE_MAILPIT_UI_PORT mailpit 8025 8025
+APP_URL_LOCAL="http://127.0.0.1:$COMPOSE_APP_PORT"
+# Links in emails come from .env. An address that you set yourself stays.
+if [[ "$(env_value APP_URL)" =~ ^http://127\.0\.0\.1:[0-9]+$ ]]; then
+    set_env APP_URL "$APP_URL_LOCAL"
 fi
 
 echo "==> Building and starting Docker Compose services"
@@ -66,7 +113,8 @@ echo "==> Verifying pgvector extension and Redis connectivity"
 
 echo ""
 echo "vibekit is ready!"
-echo "  App URL:      http://127.0.0.1:8000"
-echo "  Admin panel:  http://127.0.0.1:8000/admin (bootstrap via: docker compose exec web php artisan vibekit:provision-admin)"
-echo "  Mail inbox:   http://127.0.0.1:8025"
-echo "  API docs:     http://127.0.0.1:8000/docs/api"
+echo "  App URL:      $APP_URL_LOCAL"
+echo "  Sign in:      test@example.com with the password: password"
+echo "  Admin panel:  $APP_URL_LOCAL/admin (bootstrap via: docker compose exec web php artisan vibekit:provision-admin)"
+echo "  Mail inbox:   http://127.0.0.1:$COMPOSE_MAILPIT_UI_PORT"
+echo "  API docs:     $APP_URL_LOCAL/docs/api"

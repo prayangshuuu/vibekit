@@ -82,21 +82,26 @@ To add a single feature to vibekit, see [Build your first feature](docs/FIRST_FE
 
 ## How to vibecode your idea
 
-Made for hackathons, and for people who have never built an app before. You bring an idea and a deadline, and your coding agent plans and builds the app to fit.
+If you can describe an idea in one sentence, you can make an app. You do not need to know how to code. It is made for hackathons, beginners and curious kids: you bring the idea, and your coding agent plans, builds and checks the app.
+
+> [!NOTE]
+> **Under 18?** Do this together with a parent or another adult. Coding agents have a minimum age and can cost money, so the account should be theirs. Leave out the commands in step 2 that skip permission prompts on a family computer, and never put your real address, school or passwords in your app.
 
 ### Before you start
 
-Install these once:
+Install these once, from top to bottom:
 
-- [Git](https://git-scm.com)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/), and open it
-- [Node.js](https://nodejs.org)
-- One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google)
-- Optional: the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`, to get a private GitHub repository for your app
+1. [Docker Desktop](https://www.docker.com/products/docker-desktop/). Open it and leave it open.
+2. [Node.js](https://nodejs.org), the version marked LTS.
+3. [Git](https://git-scm.com).
+4. One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
+5. Optional: the [GitHub CLI](https://cli.github.com). Sign in with `gh auth login` to also save your app in a private GitHub repository.
+
+You type the commands below into a **terminal**, a window for text commands. On a Mac, press `⌘ Space`, type `Terminal` and press Enter. On Windows, first [install WSL](https://learn.microsoft.com/windows/wsl/install), then open `Ubuntu` from the Start menu and install Node.js, Git and the agent in there.
 
 ### 1. Install the vibekit skill
 
-Open a terminal and run:
+Copy this into the terminal and press Enter:
 
 ```bash
 npx skills add prayangshuuu/vibekit -g
@@ -129,7 +134,7 @@ Repo name: toolshare
 Time: 24 hours
 ```
 
-In Codex, write `$vibekit` instead of `/vibekit`. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
+In Codex, write `$vibekit` instead of `/vibekit`. Use any language, and any idea: small, silly or huge. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
 
 The time decides how much gets built:
 
@@ -162,9 +167,19 @@ That is all. It builds everything without asking you anything, looks at each par
 
 If it is ever interrupted, type the same line again. It skips what is done.
 
-### 5. Show it
+### 5. Show it and change it
 
 At the end you have an app with demo data, a three-minute demo script in `docs/DEMO.md`, and a list of what is still open, such as API keys that only you can add.
+
+To change something, open your agent in the same folder and say it in your own words:
+
+| You say | What happens |
+|---|---|
+| Start my app | It starts the app and shows you the address |
+| Make the buttons green | It changes them and tells you where to look |
+| Add a page where my friends can leave comments | It builds and tests the page |
+| It is broken | It finds the problem and fixes it |
+| Undo that | It brings back the version from before |
 
 > [!TIP]
 > Many hackathons have rules about templates and AI tools. Read them before you start, and name vibekit and your agent in your submission if they ask for it.
@@ -306,7 +321,7 @@ cd vibekit
 ./bin/setup
 ```
 
-`./bin/setup` creates `.env` (with a generated `APP_KEY`), boots `db`, `redis`, `mailpit`, `web`, `worker`, and `scheduler`, installs Composer and NPM dependencies, builds assets, runs migrations and idempotent seeders, and verifies `pgvector` and Redis.
+`./bin/setup` creates `.env` (with a generated `APP_KEY`), picks free ports if the usual ones are taken, boots `db`, `redis`, `mailpit`, `web`, `worker`, and `scheduler`, installs Composer and NPM dependencies, builds assets, runs migrations and idempotent seeders, and verifies `pgvector` and Redis.
 
 **Without Docker** (PHP 8.4, Composer, Node >= 22, PostgreSQL 17, Redis):
 
@@ -318,6 +333,8 @@ composer run dev       # app server, queue listener, pail logs, and Vite
 ```
 
 ### Local URLs
+
+`./bin/setup` prints the addresses. These are the usual ones:
 
 | Service | URL | Notes |
 |---|---|---|

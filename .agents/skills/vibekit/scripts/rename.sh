@@ -54,7 +54,7 @@ cat >README.md <<README
 ./bin/setup
 \`\`\`
 
-Then open http://127.0.0.1:8000.
+It prints the address of the app when it is ready, usually http://127.0.0.1:8000.
 
 ## Documentation
 
