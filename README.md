@@ -117,7 +117,7 @@ git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
 
 In Codex, write `$vibekit` instead of `/vibekit`.
 
-It asks a few questions once and then does the rest: it clones vibekit, writes `docs/PLAN.md`, has a second agent look for missing must-have features, renames the project, replaces the Git history with commits by you, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
+It asks a few questions once and then does the rest: it clones vibekit, renames the project, replaces the Git history with commits by you, writes `docs/PLAN.md`, has a second agent look for missing must-have features, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
 
 Building a whole app takes hours and uses a lot of your agent's quota. The old Git history is saved next to your folder, and nothing is ever pushed to vibekit.
 
@@ -163,12 +163,12 @@ You are a senior software engineer. Check docs/PLAN.md. Are we missing any must-
 <summary><strong>4. Make it yours</strong></summary>
 
 ```text
-Follow phases 4 and 5 of .agents/skills/vibekit/SKILL.md for the app in docs/PLAN.md:
+Follow step 5 of phase 1, then phases 4 and 5 of .agents/skills/vibekit/SKILL.md for the app in docs/PLAN.md:
 
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
-- Remove the features that the plan does not need.
 - Delete the previous commits and commit everything again under my name with the current time.
+- Remove the features that the plan does not need.
 ```
 
 </details>

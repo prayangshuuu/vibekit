@@ -22,6 +22,8 @@ esac
 
 # Only for developing vibekit itself.
 git rm -q --ignore-unmatch .github/workflows/starter.yml bin/check-app-starter
+# The template's own README, with its author and screenshots, is not about the new app.
+git rm -rq --ignore-unmatch docs/images
 git mv config/vibekit.php "config/$SLUG.php"
 
 export NAME SLUG
@@ -39,6 +41,26 @@ OWNER="$(git config user.name || true)"
 if [ -n "$OWNER" ] && ! grep -qF "$OWNER" LICENSE; then
     LINE="Copyright (c) $(date +%Y) $OWNER" perl -pi -e 'if (!$done && /^Copyright/) { print "$ENV{LINE}\n"; $done = 1 }' LICENSE
 fi
+
+cat >README.md <<README
+# $NAME
+
+## Start
+
+\`\`\`bash
+./bin/setup
+\`\`\`
+
+Then open http://127.0.0.1:8000.
+
+## Documentation
+
+- [Product requirements](docs/PRD.md)
+- [API](docs/API_SPEC.md)
+- [Database schema](docs/SCHEMA_SPEC.md)
+- [Architecture decisions](docs/ADR/README.md)
+- [Deployment](docs/DEPLOYMENT.md)
+README
 
 echo "Renamed to \"$NAME\" ($SLUG)."
 echo "Next: run \"composer update --lock\", because the package name is part of the lock file's checksum."

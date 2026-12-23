@@ -46,6 +46,7 @@ bash $S/only-me.sh
 bash $S/rename.sh 'Recipe Box'
 ! git grep -Iil vibekit -- ':!.agents' ':!.claude' ':!.gitignore' || fail "the old name is left"
 [ -z "$(git ls-files --others --cached | grep -i vibekit | grep -vE '^\.(agents|claude)/')" ] || fail "a file still has the old name"
+! git grep -Iil prayangshu -- ':!.agents' ':!.claude' ':!LICENSE' || fail "the template's author is still named"
 grep -qx 'APP_NAME="Recipe Box"' .env.example || fail "the app name is not set"
 grep -q "config('recipebox\." app/Services/BrandingService.php && [ -f config/recipebox.php ] || fail "the config is not renamed"
 grep -q 'Ada Example' LICENSE && grep -q 'Prayangshu' LICENSE || fail "the license notices are wrong"

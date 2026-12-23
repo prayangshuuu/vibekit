@@ -21,7 +21,7 @@ The user may not be a programmer. Use plain language, make technical decisions y
 
 ## Resume
 
-If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first prompt that is not `done`. If only `docs/PLAN.md` exists, find the first unfinished phase from the state of the repository. Never repeat phase 4 on a project that was already renamed. If the current folder is not the app, look for it in the folders directly below.
+If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first prompt that is not `done`. If only `docs/PLAN.md` exists, find the first unfinished phase from the state of the repository. Never clone, rename or reset the history again for a project that was already renamed. If the current folder is not the app, look for it in the folders directly below.
 
 ## 1. Ask, then clone
 
@@ -41,7 +41,16 @@ If `docs/prompts/PROGRESS.md` exists, go to phase 7 and continue with the first 
 
    The last line it prints is the project folder. Work only there from now on, with absolute paths if your tools do not keep the current folder. If it fails, **stop**.
 4. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
-5. Run `bash SKILL/scripts/only-me.sh` before the first commit.
+5. Make it the user's project before anything else, so that they never see the template's commits:
+
+   ```bash
+   bash SKILL/scripts/only-me.sh
+   bash SKILL/scripts/rename.sh "App Name"
+   git add -A && git commit -m "chore: rename the project"
+   bash SKILL/scripts/fresh-history.sh --yes
+   ```
+
+   This deletes the template's history in the new folder only and commits everything again as the user, dated now. The old history is saved next to the folder. Check it: `git log --format='%an <%ae> %ad'` may only show the user and today. If it shows anyone else, stop.
 
 ## 2. Plan
 
@@ -63,30 +72,18 @@ Give `docs/PLAN.md` and the idea to a new agent, without your own reasoning. If 
 
 Add what is right and record what you rejected and why. Then show the user the final feature list.
 
-## 4. Make it theirs
+## 4. Make it run and look like theirs
 
-In this order:
-
-1. `docker compose down` (without `-v`), because the containers are about to be renamed.
-2. `bash SKILL/scripts/rename.sh "App Name"`
-3. Start the app with `./bin/setup`, fix what does not start, and run `composer update --lock` (inside the `web` container if Composer is not installed).
-4. Write a new, short `README.md` for the app. Update the tagline in the branding config, the package description in `composer.json`, `SECURITY.md`, `docs/PRD.md` and `public/logo.svg` with a simple mark for the app.
-5. `git grep -i vibekit` may only find this skill and `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
-6. Commit.
+1. Start the app with `./bin/setup`, fix what does not start, and run `composer update --lock` (inside the `web` container if Composer is not installed).
+2. Extend `README.md` with what the app does, and keep it short. Update the tagline in the branding config, the package description in `composer.json`, `SECURITY.md`, `docs/PRD.md` and `public/logo.svg` with a simple mark for the app.
+3. `git grep -i vibekit` must find nothing except in `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
+4. Commit.
 
 ## 5. Remove what the plan does not need
 
 Remove one feature at a time: routes, controllers, services, models, jobs, pages, navigation, admin screens, settings, tests and documentation. Because the app has no users yet, also remove its migrations instead of adding new ones that drop tables. Search for leftovers after each one, run `./bin/check` and commit. When all are gone, run `npm run api:types` and `./bin/ci`.
 
-Then replace the template's history with new commits by the user, dated now. The script saves the old history next to the folder first:
-
-```bash
-bash SKILL/scripts/fresh-history.sh --yes
-```
-
 If the user wanted a GitHub repository, create it with `gh repo create <name> --private --source . --push` and wait until GitHub Actions passes.
-
-Check the result: `git log --format='%an <%ae> %ad'` may only show the user and today.
 
 ## 6. Write the build prompts
 
