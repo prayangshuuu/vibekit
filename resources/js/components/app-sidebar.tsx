@@ -3,6 +3,7 @@ import { NavLink } from '@/components/nav-link';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { useModules } from '@/hooks/use-modules';
 import { footerNavItems, homeFor, isAdmin, mainNavItems } from '@/lib/navigation';
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/react';
@@ -10,6 +11,7 @@ import AppLogo from './app-logo';
 
 export function AppSidebar() {
     const { auth } = usePage<SharedData>().props;
+    const isOn = useModules();
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -26,7 +28,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems(isAdmin(auth.user))} />
+                <NavMain items={mainNavItems(isAdmin(auth.user), isOn)} />
             </SidebarContent>
 
             <SidebarFooter>

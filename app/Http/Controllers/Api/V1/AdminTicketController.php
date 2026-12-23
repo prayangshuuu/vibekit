@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\UpdateTicketRequest;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\TicketService;
+use App\Support\Api\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,7 +41,7 @@ class AdminTicketController extends Controller
             $query->where('subject', $operator, '%'.$escaped.'%');
         }
 
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = Pagination::perPage($request);
         $paginator = $query->paginate($perPage);
 
         /** @var list<SupportTicket> $items */
@@ -57,21 +59,13 @@ class AdminTicketController extends Controller
                     ? Carbon::parse($t->last_reply_at)->toIso8601String()
                     : null,
             ], $items),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 
-    public function update(Request $request, SupportTicket $ticket, TicketService $tickets): JsonResponse
+    public function update(UpdateTicketRequest $request, SupportTicket $ticket, TicketService $tickets): JsonResponse
     {
-        $validated = $request->validate([
-            'status' => ['sometimes', 'string', 'in:open,in_progress,waiting_on_user,resolved,closed'],
-            'priority' => ['sometimes', 'string', 'in:low,normal,high,urgent'],
-            'assigned_admin_id' => ['sometimes', 'nullable', 'integer'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $admin */
         $admin = $request->user();

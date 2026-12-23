@@ -81,9 +81,7 @@ export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
                     </CardHeader>
                     <CardContent>
                         {prompts.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                AI is not available yet. An administrator has to switch it on and publish a prompt.
-                            </p>
+                            <p className="text-muted-foreground text-sm">No prompts yet. An administrator has to publish one first.</p>
                         ) : (
                             <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
                                 <ErrorNotice error={error} />

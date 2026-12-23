@@ -14,6 +14,7 @@ use App\Models\ReferralConversion;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\WebhookDelivery;
+use App\Services\RuntimeSettingsService;
 use App\Services\TotpService;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -99,6 +100,8 @@ class AdminPanelActionsTest extends TestCase
             'source' => 'code',
             'status' => 'signed_up',
         ]);
+        app(RuntimeSettingsService::class)->update(['flag_referrals_enabled' => true], $this->admin, 'Test');
+
         Livewire::test(ListReferralConversions::class)
             ->sortTable('created_at')
             ->assertActionHidden(TestAction::make('reward')->table($conversion))

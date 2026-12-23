@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreTokenRequest;
 use App\Models\User;
 use App\Services\AuditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class TokenController extends Controller
@@ -51,16 +51,9 @@ class TokenController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditService $audit): JsonResponse
+    public function store(StoreTokenRequest $request, AuditService $audit): JsonResponse
     {
-        $maxExpiry = now()->addDays(365)->toIso8601String();
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'min:1', 'max:120'],
-            'abilities' => ['required', 'array', 'min:1', 'max:6'],
-            'abilities.*' => ['required', 'string', Rule::in(self::SUPPORTED_ABILITIES)],
-            'expires_at' => ['required', 'date', 'after:now', 'before_or_equal:'.$maxExpiry],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();

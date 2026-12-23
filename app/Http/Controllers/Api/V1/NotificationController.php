@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Module;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\UpdateNotificationPreferenceRequest;
+use App\Http\Resources\Api\V1\NotificationPreferenceResource;
 use App\Models\NotificationPreference;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\NotificationService;
+use App\Support\Api\Pagination;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,17 +24,15 @@ class NotificationController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
-        $paginator = UserNotification::query()
-            ->where('user_id', $user->id)
+        $perPage = Pagination::perPage($request);
+        $paginator = $this->visible($user)
             ->orderByDesc('id')
             ->paginate($perPage);
 
         /** @var list<UserNotification> $items */
         $items = $paginator->items();
 
-        $unreadCount = UserNotification::query()
-            ->where('user_id', $user->id)
+        $unreadCount = $this->visible($user)
             ->whereNull('read_at')
             ->count();
 
@@ -46,11 +49,25 @@ class NotificationController extends Controller
             ], $items),
             'meta' => [
                 'unread_count' => $unreadCount,
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
+                ...Pagination::meta($paginator),
             ],
         ]);
+    }
+
+    /**
+     * Leaves out notifications of modules that are off, because they link to pages that are closed.
+     *
+     * @return Builder<UserNotification>
+     */
+    private function visible(User $user): Builder
+    {
+        $query = UserNotification::query()->where('user_id', $user->id);
+
+        foreach (Module::hiddenNotificationPrefixes() as $prefix) {
+            $query->where('type', 'not like', $prefix.'%');
+        }
+
+        return $query;
     }
 
     public function markRead(Request $request, UserNotification $notification, NotificationService $notifications): JsonResponse
@@ -87,21 +104,13 @@ class NotificationController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $prefs->map(fn (NotificationPreference $p): array => [
-                'type' => $p->type,
-                'in_app_enabled' => $p->in_app_enabled,
-                'email_enabled' => $p->email_enabled,
-            ])->all(),
+            'data' => NotificationPreferenceResource::collection($prefs),
         ]);
     }
 
-    public function updatePreferences(Request $request, NotificationService $notifications): JsonResponse
+    public function updatePreferences(UpdateNotificationPreferenceRequest $request, NotificationService $notifications): JsonResponse
     {
-        $validated = $request->validate([
-            'type' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'in_app_enabled' => ['required', 'boolean'],
-            'email_enabled' => ['required', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();
@@ -114,11 +123,7 @@ class NotificationController extends Controller
         );
 
         return response()->json([
-            'data' => [
-                'type' => $pref->type,
-                'in_app_enabled' => $pref->in_app_enabled,
-                'email_enabled' => $pref->email_enabled,
-            ],
+            'data' => NotificationPreferenceResource::make($pref),
         ]);
     }
 }

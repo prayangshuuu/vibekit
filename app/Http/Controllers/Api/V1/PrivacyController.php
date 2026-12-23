@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\RequestDeletionRequest;
+use App\Http\Resources\Api\V1\UserExportResource;
 use App\Models\User;
 use App\Models\UserExport;
 use App\Services\PrivacyService;
@@ -10,7 +12,6 @@ use App\Support\Api\ApiException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -27,7 +28,7 @@ class PrivacyController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $exports->map(fn (UserExport $e): array => $this->serializeExport($e))->all(),
+            'data' => UserExportResource::collection($exports),
         ]);
     }
 
@@ -38,7 +39,7 @@ class PrivacyController extends Controller
         $export = $privacy->requestExport($user);
 
         return response()->json([
-            'data' => $this->serializeExport($export),
+            'data' => UserExportResource::make($export),
         ], 202);
     }
 
@@ -68,33 +69,14 @@ class PrivacyController extends Controller
         ]);
     }
 
-    public function requestDeletion(Request $request, PrivacyService $privacy): Response
+    public function requestDeletion(RequestDeletionRequest $request, PrivacyService $privacy): Response
     {
-        $validated = $request->validate([
-            'confirmation' => ['required', 'string'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $user */
         $user = $request->user();
         $privacy->requestDeletion($user, (string) $validated['confirmation']);
 
         return response()->noContent();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function serializeExport(UserExport $e): array
-    {
-        return [
-            'id' => (string) $e->id,
-            'status' => $e->status,
-            'created_at' => $e->created_at !== null
-                ? Carbon::parse($e->created_at)->toIso8601String()
-                : null,
-            'expires_at' => $e->expires_at !== null
-                ? Carbon::parse($e->expires_at)->toIso8601String()
-                : null,
-        ];
     }
 }

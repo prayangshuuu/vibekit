@@ -35,7 +35,7 @@ function go(url: string) {
 }
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, modules } = usePage<SharedData>().props;
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
     const { updateAppearance } = useAppearance();
@@ -62,7 +62,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
     const actions = useMemo<CommandAction[]>(
         () => [
-            ...[{ title: 'Home', url: '/', icon: Home }, ...paletteNavItems(auth?.user), ...footerNavItems].map((item) => ({
+            ...[
+                { title: 'Home', url: '/', icon: Home },
+                ...paletteNavItems(auth?.user, (module) => modules?.[module] ?? true),
+                ...footerNavItems,
+            ].map((item) => ({
                 id: item.url,
                 label: item.title,
                 group: 'Go to',
@@ -77,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 perform: () => updateAppearance(mode),
             })),
         ],
-        [auth?.user, updateAppearance],
+        [auth?.user, updateAppearance, modules],
     );
 
     const filtered = useMemo(() => {

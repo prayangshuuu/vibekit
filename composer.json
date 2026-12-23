@@ -15,6 +15,7 @@
         "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^2.10.1",
+        "sentry/sentry-laravel": "^4.32",
         "tightenco/ziggy": "^2.4"
     },
     "require-dev": {
@@ -69,9 +70,13 @@
     "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
+        "audit": {
+            "ignore": {
+                "PKSA-fzw3-cjhk-3239": "Crafted XLSX/ODS files can exhaust memory when read. Only Filament imports read them, and this app has none. Remove once Filament allows a fixed openspout release."
+            }
+        },
         "sort-packages": true,
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
             "php-http/discovery": true
         }
     },

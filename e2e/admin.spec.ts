@@ -102,3 +102,35 @@ test('sensitive changes: publish terms, then close and reopen the app', async ({
     await maintenance('Finished');
     expect((await visitor.goto('/faq'))?.status()).toBe(200);
 });
+
+test('switching a module off removes it for users and admins', async ({ page, browser }) => {
+    const user = await (await browser.newContext()).newPage();
+    await signInAsDemo(user, 'User');
+    await signInAsDemo(page, 'Admin');
+    const sidebar = page.locator('.fi-sidebar');
+    const toggleTickets = async (reason: string) => {
+        await configure(page, 'Support tickets');
+        await dialog(page).getByRole('switch', { name: 'Switched on' }).click();
+        await dialog(page).getByLabel('Reason').fill(reason);
+        await dialog(page).getByRole('button', { name: 'Save' }).click();
+        await expect(page.getByText('Done')).toBeVisible();
+    };
+
+    // AI and referrals are off by default.
+    await expect(user.getByRole('link', { name: 'Support Tickets' }).first()).toBeVisible();
+    await expect(user.getByText(/AI|Referral/)).toHaveCount(0);
+
+    await toggleTickets('Not needed');
+    await page.goto('/admin');
+    await expect(sidebar.getByText('Users')).toBeVisible();
+    await expect(page.getByText(/ticket|referral|\bAI\b/i)).toHaveCount(0);
+    expect((await page.goto('/admin/support-tickets'))?.status()).toBe(404);
+
+    await user.goto('/dashboard');
+    await expect(user.getByRole('heading', { name: /Welcome back/ })).toBeVisible();
+    await expect(user.getByText(/ticket/i)).toHaveCount(0);
+    expect((await user.goto('/tickets'))?.status()).toBe(404);
+
+    await toggleTickets('Needed again');
+    expect((await user.goto('/tickets'))?.status()).toBe(200);
+});

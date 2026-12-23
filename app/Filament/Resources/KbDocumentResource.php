@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\Module;
 use App\Filament\Actions\ServiceAction;
+use App\Filament\Concerns\BelongsToModule;
 use App\Filament\Resources\KbDocumentResource\Pages\ListKbDocuments;
 use App\Models\KbDocument;
 use App\Models\User;
@@ -23,6 +25,8 @@ use Illuminate\Http\UploadedFile;
 
 class KbDocumentResource extends Resource
 {
+    use BelongsToModule;
+
     protected static ?string $model = KbDocument::class;
 
     protected static ?string $navigationParentItem = 'AI Runs';
@@ -36,6 +40,11 @@ class KbDocumentResource extends Resource
     protected static ?string $pluralModelLabel = 'AI knowledge';
 
     protected static ?string $navigationLabel = 'Knowledge';
+
+    protected static function module(): Module
+    {
+        return Module::Ai;
+    }
 
     public static function table(Table $table): Table
     {

@@ -64,6 +64,20 @@ class SecurityHardeningRegressionTest extends TestCase
             ->assertStatus(429);
     }
 
+    public function test_sign_up_and_password_reset_are_limited_per_address(): void
+    {
+        foreach (['/register', '/forgot-password', '/reset-password'] as $path) {
+            for ($i = 0; $i < 10; $i++) {
+                $this->assertNotSame(429, $this->post($path, ['email' => "person{$i}@example.com"])->status());
+            }
+
+            $this->post($path, ['email' => 'another@example.com'])->assertStatus(429);
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->post($path, ['email' => 'x@example.com'])->assertRedirect();
+            $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+            $this->get('/login')->assertOk();
+        }
+    }
+
     public function test_gdpr_purge_scrubs_secondary_pii_and_allows_email_reregistration(): void
     {
         $user = User::factory()->create([

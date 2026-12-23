@@ -36,6 +36,11 @@ class ProfileEmailSessionsTest extends TestCase
             ->assertJsonPath('data.name', 'New Name');
 
         $this->assertSame('New Name', $user->fresh()->name);
+
+        // Fields that this endpoint does not change are refused, not ignored.
+        $this->patchJson('/api/v1/me', ['email' => 'other@example.com'])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['email']]]);
     }
 
     public function test_email_change_keeps_email_unchanged_before_otp_enforces_uniqueness_and_notifies_old_address(): void

@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\Module;
 use App\Filament\Actions\SensitiveAction;
 use App\Filament\Actions\ServiceAction;
+use App\Filament\Concerns\BelongsToModule;
 use App\Filament\Resources\AiPromptResource\Pages\ListAiPrompts;
 use App\Models\AiPrompt;
 use App\Models\AiPromptVersion;
@@ -25,6 +27,8 @@ use Illuminate\Contracts\View\View;
 
 class AiPromptResource extends Resource
 {
+    use BelongsToModule;
+
     private const STARTER_SCHEMA = [
         'type' => 'object',
         'properties' => ['answer' => ['type' => 'string']],
@@ -42,6 +46,11 @@ class AiPromptResource extends Resource
     protected static ?string $pluralModelLabel = 'AI prompts';
 
     protected static ?string $navigationLabel = 'Prompts';
+
+    protected static function module(): Module
+    {
+        return Module::Ai;
+    }
 
     public static function table(Table $table): Table
     {

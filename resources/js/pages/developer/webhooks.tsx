@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useApiAction } from '@/hooks/use-api-action';
 import { useApiResource } from '@/hooks/use-api-resource';
+import { useModules } from '@/hooks/use-modules';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -90,10 +91,19 @@ function Deliveries({ endpoint }: { endpoint: WebhookItem }) {
     );
 }
 
+/** Leaves out events of modules that are off, because they never happen. */
+function useAvailableEvents(): (event: string) => boolean {
+    const isOn = useModules();
+
+    return (event) => isOn(event.startsWith('ticket.') ? 'tickets' : 'referrals');
+}
+
 export default function WebhooksPage() {
+    const available = useAvailableEvents();
+    const options = EVENTS.filter(available);
     const [openId, setOpenId] = useState<string | null>(null);
     const [url, setUrl] = useState('');
-    const [events, setEvents] = useState<string[]>(['ticket.created']);
+    const [events, setEvents] = useState<string[]>(options.slice(0, 1));
     const [secret, setSecret] = useState<string | null>(null);
     const endpoints = useApiResource<WebhookItem[]>(WEBHOOKS_PATH);
     const create = useApiAction();
@@ -167,10 +177,16 @@ export default function WebhooksPage() {
                             </FormField>
                             <CheckboxGroup
                                 legend="Events"
-                                options={EVENTS}
+                                options={options}
                                 selected={events}
                                 onChange={setEvents}
-                                error={events.length === 0 ? 'Select at least one event.' : create.error?.field('subscribed_events')}
+                                error={
+                                    options.length === 0
+                                        ? 'There are no events to send right now.'
+                                        : events.length === 0
+                                          ? 'Select at least one event.'
+                                          : create.error?.field('subscribed_events')
+                                }
                             />
                             <SubmitButton pending={create.pending !== null} disabled={events.length === 0} className="w-full">
                                 Create endpoint
@@ -201,7 +217,7 @@ export default function WebhooksPage() {
                                                         <StatusBadge status={endpoint.enabled ? 'enabled' : 'paused'} />
                                                     </div>
                                                     <div className="flex flex-wrap gap-1">
-                                                        {endpoint.subscribed_events.map((name) => (
+                                                        {endpoint.subscribed_events.filter(available).map((name) => (
                                                             <Badge key={name} variant="secondary" className="font-mono">
                                                                 {name}
                                                             </Badge>

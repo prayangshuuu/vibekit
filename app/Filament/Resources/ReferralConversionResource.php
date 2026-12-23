@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\Module;
 use App\Filament\Actions\SensitiveAction;
+use App\Filament\Concerns\BelongsToModule;
 use App\Filament\Resources\ReferralConversionResource\Pages\ListReferralConversions;
 use App\Models\ReferralConversion;
 use App\Models\User;
@@ -24,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ReferralConversionResource extends Resource
 {
+    use BelongsToModule;
+
     protected static ?string $model = ReferralConversion::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserPlus;
@@ -41,6 +45,11 @@ class ReferralConversionResource extends Resource
             TextEntry::make('abuse_reason'),
             TextEntry::make('created_at')->dateTime(),
         ]);
+    }
+
+    protected static function module(): Module
+    {
+        return Module::Referrals;
     }
 
     public static function table(Table $table): Table

@@ -37,7 +37,7 @@ test('pages fit a phone screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsDemo(page, 'User');
 
-    for (const path of ['/dashboard', '/tickets', '/ai', '/developer/webhooks', '/account/profile', '/faq']) {
+    for (const path of ['/dashboard', '/tickets', '/developer/tokens', '/developer/webhooks', '/account/profile', '/faq']) {
         await page.goto(path);
         await expect(page.getByRole('heading').first()).toBeVisible();
         await expectNoSidewaysScroll(page);

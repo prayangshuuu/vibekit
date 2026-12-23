@@ -26,7 +26,9 @@ class SudoService
             return false;
         }
 
-        return Carbon::parse($sudoAt)->gt(now()->subMinutes(self::TTL_MINUTES));
+        $ttlMinutes = max(1, (int) config('vibekit.auth.sudo_ttl_minutes', self::TTL_MINUTES));
+
+        return Carbon::parse($sudoAt)->gt(now()->subMinutes($ttlMinutes));
     }
 
     public function confirmWithPassword(Request $request, User $user, string $password, ?string $totpCode = null): void

@@ -52,7 +52,7 @@ jobs:
         with:
           php-version: '8.4'
           extensions: pdo_pgsql, pgsql, redis, pcntl, bcmath, intl, zip, gd
-          coverage: none
+          coverage: pcov
 
       - name: Setup Node 22 LTS
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

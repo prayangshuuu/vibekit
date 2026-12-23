@@ -63,6 +63,8 @@ class WebhooksTest extends TestCase
             'https://hooks.example.com/receiver' => Http::sequence()
                 ->push('ok', 200)
                 ->push('err', 500)
+                ->push('err', 503)
+                ->push('err', 429)
                 ->push('err', 500)
                 ->push('err', 500)
                 ->push('recovered', 200),
@@ -83,11 +85,11 @@ class WebhooksTest extends TestCase
         $delivery = WebhookDelivery::query()->where('endpoint_id', $endpointId)->firstOrFail();
         $this->assertSame('succeeded', $delivery->status);
 
-        // Bounded retries -> failed after 3 attempts, then manual retry succeeds
+        // Bounded retries -> failed after 5 attempts, then manual retry succeeds
         $webhooks->enqueueForOwner($user, 'ticket.created', ['ticket_id' => '43', 'status' => 'open']);
         $failedDelivery = WebhookDelivery::query()->where('endpoint_id', $endpointId)->orderByDesc('id')->firstOrFail();
         $this->assertSame('failed', $failedDelivery->status);
-        $this->assertSame(3, $failedDelivery->attempt_count);
+        $this->assertSame(5, $failedDelivery->attempt_count);
 
         $this->actingAs($user)
             ->withHeader('Referer', (string) config('app.url'))

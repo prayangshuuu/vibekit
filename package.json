@@ -15,6 +15,7 @@
         "lint:check": "eslint .",
         "types": "tsc --noEmit",
         "test": "vitest run",
+        "test:coverage": "vitest run --coverage",
         "test:e2e": "playwright test"
     },
     "devDependencies": {
@@ -22,6 +23,7 @@
         "@playwright/test": "^1.66.1",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/react": "^16.3.3",
+        "@vitest/coverage-v8": "^4.1.12",
         "eslint": "^9.17.0",
         "eslint-config-prettier": "^10.0.1",
         "eslint-plugin-react": "^7.37.3",

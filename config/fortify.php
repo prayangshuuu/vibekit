@@ -101,7 +101,8 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    // The limiter covers sign-up and password reset, which Fortify leaves unlimited.
+    'middleware' => ['web', 'throttle:auth-forms'],
 
     /*
     |--------------------------------------------------------------------------

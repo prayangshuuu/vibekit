@@ -144,6 +144,10 @@
     background: var(--vk-border);
 }
 
+.vk-stats > :last-child:nth-child(odd) {
+    grid-column: span 2;
+}
+
 .vk-stat {
     display: flex;
     flex-direction: column;
@@ -312,7 +316,13 @@ a.vk-row:is(:hover, :focus-visible) {
 
 @media (min-width: 48rem) {
     .vk-stats {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+    }
+
+    .vk-stats > :last-child:nth-child(odd) {
+        grid-column: auto;
     }
 }
 

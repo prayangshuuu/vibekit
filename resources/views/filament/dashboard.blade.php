@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Module;
     use App\Filament\Resources\AiRunResource;
     use App\Filament\Resources\AuditEventResource;
     use App\Filament\Resources\SupportTicketResource;
@@ -7,12 +8,13 @@
     use Illuminate\Support\Number;
 
     $failedOnly = ['filters' => ['status' => ['value' => 'failed']]];
-    $stats = [
+    $modules = Module::states();
+    $stats = array_filter([
         ['Users', $users, $newUsers ? "{$newUsers} new this week" : 'None new this week', false, 'heroicon-o-users', UserResource::getUrl()],
-        ['Unresolved tickets', $openTickets, $urgentTickets ? "{$urgentTickets} high priority" : 'None high priority', $urgentTickets > 0, 'heroicon-o-lifebuoy', SupportTicketResource::getUrl()],
-        ['AI runs, 24 h', $aiRuns, $failedAiRuns ? "{$failedAiRuns} failed" : 'None failed', $failedAiRuns > 0, 'heroicon-o-sparkles', AiRunResource::getUrl(parameters: $failedAiRuns ? $failedOnly : [])],
+        $modules['tickets'] ? ['Unresolved tickets', $openTickets, $urgentTickets ? "{$urgentTickets} high priority" : 'None high priority', $urgentTickets > 0, 'heroicon-o-lifebuoy', SupportTicketResource::getUrl()] : null,
+        $modules['ai'] ? ['AI runs, 24 h', $aiRuns, $failedAiRuns ? "{$failedAiRuns} failed" : 'None failed', $failedAiRuns > 0, 'heroicon-o-sparkles', AiRunResource::getUrl(parameters: $failedAiRuns ? $failedOnly : [])] : null,
         ['Webhooks, 24 h', $deliveries, $failedDeliveries ? "{$failedDeliveries} failed" : 'None failed', $failedDeliveries > 0, 'heroicon-o-paper-airplane', WebhookDeliveryResource::getUrl(parameters: $failedDeliveries ? $failedOnly : [])],
-    ];
+    ]);
     $checks = [
         'database' => 'Database',
         'redis' => 'Redis',
@@ -37,6 +39,7 @@
 
     <div class="vk-columns">
         <div class="vk-stack">
+            @if ($modules['tickets'])
             <section class="vk-card">
                 <header>
                     <h2>Tickets needing attention</h2>
@@ -59,6 +62,7 @@
                     <p class="vk-empty">No unresolved tickets.</p>
                 @endforelse
             </section>
+            @endif
 
             <section class="vk-card">
                 <header>
@@ -100,6 +104,7 @@
                 </dl>
             </section>
 
+            @if ($modules['ai'])
             <section class="vk-card vk-panel">
                 <h2>AI tokens today</h2>
                 <p class="vk-stat-value">{{ Number::abbreviate($tokensUsed, maxPrecision: 1) }}</p>
@@ -108,6 +113,7 @@
                 </div>
                 <p class="vk-note">{{ $budgetPercent }}% of the {{ Number::abbreviate($tokenCap) }} daily limit</p>
             </section>
+            @endif
         </div>
     </div>
 </x-filament-panels::page>

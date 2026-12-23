@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Module;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\RuntimeSettingsService;
@@ -20,6 +21,8 @@ class UploadDownloadController extends Controller
         if ($upload->owner_id !== $user->id && ! $user->isAdmin()) {
             abort(403, 'Forbidden.');
         }
+
+        abort_if($upload->purpose === 'ticket' && ! Module::Tickets->isOn(), 404);
 
         if ($upload->status !== 'ready') {
             abort(403, 'Upload is not ready for download.');

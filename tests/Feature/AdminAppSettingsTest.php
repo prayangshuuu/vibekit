@@ -90,8 +90,8 @@ class AdminAppSettingsTest extends TestCase
         Auth::guard('web')->logout();
         $input = ['name' => 'New', 'email' => 'new@example.com', 'password' => 'a-Long-passw0rd!', 'password_confirmation' => 'a-Long-passw0rd!'];
 
-        $this->get('/register')->assertInertia(fn (AssertableInertia $p) => $p->where('registrationsOpen', false));
-        $this->post('/register', $input)->assertSessionHasErrors('email');
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', $input)->assertNotFound();
         $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
 
         $this->settings->set('flag_registrations_enabled', true, $this->admin, 'Test', sudoConfirmed: true);

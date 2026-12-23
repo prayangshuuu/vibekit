@@ -16,10 +16,10 @@ use App\Http\Controllers\ReferralRedirectController;
 use App\Http\Controllers\UploadDownloadController;
 use App\Http\Middleware\EnsureCurrentAuthRevision;
 use App\Http\Middleware\EnsureLegalAccepted;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RequireSudo;
 use App\Services\AiPromptService;
-use App\Services\RuntimeSettingsService;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Route;
@@ -61,8 +61,8 @@ Route::get('/oauth/{provider}/callback', [OAuthController::class, 'callback'])->
 Route::get('/demo/inbox', [DemoInboxController::class, 'index'])->name('demo.inbox');
 Route::get('/branding/asset/{kind}', [UploadDownloadController::class, 'brandingAsset'])->name('branding.asset');
 Route::get('/faq', [WebFaqController::class, 'index'])->name('faq.index');
-Route::get('/r/{code}', [ReferralRedirectController::class, 'trackCode'])->name('referrals.track');
-Route::get('/referrals/invite/{token}', [ReferralRedirectController::class, 'acceptInvite'])->name('referrals.invite');
+Route::get('/r/{code}', [ReferralRedirectController::class, 'trackCode'])->middleware(EnsureModuleEnabled::class.':referrals,registrations')->name('referrals.track');
+Route::get('/referrals/invite/{token}', [ReferralRedirectController::class, 'acceptInvite'])->middleware(EnsureModuleEnabled::class.':referrals,registrations')->name('referrals.invite');
 Route::middleware(['auth', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/legal/accept', [WebLegalController::class, 'acceptForm'])->name('legal.accept');
     Route::post('/legal/accept', [WebLegalController::class, 'accept'])->name('legal.accept.store');
@@ -115,13 +115,13 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
 
     Route::middleware([EnsureRole::class.':'.UserRole::User->value, EnsureLegalAccepted::class])->group(function (): void {
         Route::get('/dashboard', fn () => Inertia::render('dashboard'))->name('dashboard');
-        Route::get('/tickets', fn () => Inertia::render('tickets/index'))->name('tickets.index');
+        Route::get('/tickets', fn () => Inertia::render('tickets/index'))->middleware(EnsureModuleEnabled::class.':tickets')->name('tickets.index');
         Route::get('/developer/tokens', fn () => Inertia::render('developer/tokens'))->name('developer.tokens');
         Route::get('/developer/webhooks', fn () => Inertia::render('developer/webhooks'))->name('developer.webhooks');
-        Route::get('/referrals', fn () => Inertia::render('referrals/index'))->name('referrals.index');
-        Route::get('/ai', fn (AiPromptService $prompts, RuntimeSettingsService $settings) => Inertia::render('ai/index', [
-            'prompts' => $settings->flag('flag_ai_enabled') ? $prompts->available() : [],
-        ]))->name('ai.index');
+        Route::get('/referrals', fn () => Inertia::render('referrals/index'))->middleware(EnsureModuleEnabled::class.':referrals')->name('referrals.index');
+        Route::get('/ai', fn (AiPromptService $prompts) => Inertia::render('ai/index', ['prompts' => $prompts->available()]))
+            ->middleware(EnsureModuleEnabled::class.':ai')
+            ->name('ai.index');
         Route::get('/security/account', fn () => Inertia::render('security/account'))->name('security.account');
     });
 });

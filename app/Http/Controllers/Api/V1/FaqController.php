@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\FaqCategory;
 use App\Models\FaqItem;
 use App\Services\FaqService;
+use App\Support\Api\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,7 +30,7 @@ class FaqController extends Controller
     {
         $q = $request->query('q');
         $category = $request->query('category');
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = Pagination::perPage($request);
 
         $paginator = $faq->searchPublished(
             query: is_string($q) ? $q : null,
@@ -49,11 +50,7 @@ class FaqController extends Controller
                 'answer_html' => $item->answer_html,
                 'sort_order' => $item->sort_order,
             ], $items),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 }

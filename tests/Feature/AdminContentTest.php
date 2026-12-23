@@ -153,8 +153,7 @@ class AdminContentTest extends TestCase
         $gemini->shouldReceive('embedText')->andReturn(array_fill(0, 768, 0.1));
         $page = fn () => Livewire::test(ListKbDocuments::class);
 
-        $page()->callAction('create', ['title' => 'Refunds', 'visible' => true, 'text' => 'Within 14 days']);
-        $this->assertDatabaseCount('kb_documents', 0); // AI is off, so nothing may be sent to Gemini.
+        $page()->assertForbidden(); // AI is off, so nothing may be sent to Gemini.
 
         $this->enableAi();
         $page()->callAction('create', ['title' => 'Refunds', 'visible' => true, 'text' => ''])->assertHasActionErrors(['text']);

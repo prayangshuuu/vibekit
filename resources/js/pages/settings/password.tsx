@@ -2,7 +2,9 @@ import { ErrorNotice } from '@/components/error-notice';
 import { FormField } from '@/components/form-field';
 import HeadingSmall from '@/components/heading-small';
 import { SubmitButton } from '@/components/submit-button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useApiAction } from '@/hooks/use-api-action';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -66,18 +68,18 @@ export default function Password() {
                             />
                         )}
                     </FormField>
-                    <label className="flex items-start gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            className="accent-primary mt-0.5 size-4"
+                    <div className="flex items-start gap-2.5 text-sm">
+                        <Checkbox
+                            id="revoke-other-sessions"
+                            className="mt-0.5"
                             checked={revokeOthers}
-                            onChange={(e) => setRevokeOthers(e.target.checked)}
+                            onCheckedChange={(checked) => setRevokeOthers(checked === true)}
                         />
-                        <span>
-                            Sign out other sessions and revoke all API tokens
-                            <span className="text-muted-foreground block text-xs">Recommended if someone else may know your password.</span>
-                        </span>
-                    </label>
+                        <Label htmlFor="revoke-other-sessions" className="grid gap-1 leading-snug font-normal">
+                            <span>Sign out other sessions and revoke all API tokens</span>
+                            <span className="text-muted-foreground text-xs">Recommended if someone else may know your password.</span>
+                        </Label>
+                    </div>
                     <SubmitButton pending={pending !== null}>Update password</SubmitButton>
                 </form>
             </SettingsLayout>

@@ -7,12 +7,12 @@ use App\Actions\Fortify\RedirectIfTotpEnrolled;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Enums\Module;
 use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Responses\ParityPasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\LoginLockoutService;
 use App\Services\OAuthService;
-use App\Services\RuntimeSettingsService;
 use App\Services\SessionMetadataService;
 use App\Services\SignInEventService;
 use App\Services\TurnstileService;
@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
+use Inertia\Response;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
@@ -65,16 +66,18 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => true,
             'status' => session('status'),
             'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
-            'registrationsOpen' => app(RuntimeSettingsService::class)->flag('flag_registrations_enabled'),
             'demoLoginEnabled' => DemoLoginController::isEnabled(),
             'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
-            'registrationsOpen' => app(RuntimeSettingsService::class)->flag('flag_registrations_enabled'),
-            'oauthProviders' => app(OAuthService::class)->enabledProviders(),
-        ]));
+        Fortify::registerView(function (): Response {
+            abort_unless(Module::Registrations->isOn(), 404);
+
+            return Inertia::render('auth/register', [
+                'turnstileSiteKey' => app(TurnstileService::class)->siteKey(),
+                'oauthProviders' => app(OAuthService::class)->enabledProviders(),
+            ]);
+        });
 
         Fortify::requestPasswordResetLinkView(fn () => Inertia::render('auth/forgot-password', [
             'status' => session('status'),
@@ -143,6 +146,12 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('login', function (Request $request): Limit {
             return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
+        });
+
+        RateLimiter::for('auth-forms', function (Request $request): Limit {
+            return $request->isMethod('POST') && $request->is('register', 'forgot-password', 'reset-password')
+                ? Limit::perMinute(10)->by($request->path().'|'.$request->ip())
+                : Limit::none();
         });
     }
 }

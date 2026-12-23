@@ -89,10 +89,12 @@ class RbacFilamentAuditTest extends TestCase
             ],
         );
 
-        $this->assertSame('[REDACTED]', $event->metadata['password']);
-        $this->assertSame('[REDACTED]', $event->metadata['nested']['signing_secret']);
-        $this->assertSame('[REDACTED]', $event->metadata['nested']['api_token']);
-        $this->assertSame('keep-me', $event->metadata['nested']['safe_label']);
+        /** @var array{password: string, nested: array<string, string>} $metadata */
+        $metadata = $event->metadata;
+        $this->assertSame('[REDACTED]', $metadata['password']);
+        $this->assertSame('[REDACTED]', $metadata['nested']['signing_secret']);
+        $this->assertSame('[REDACTED]', $metadata['nested']['api_token']);
+        $this->assertSame('keep-me', $metadata['nested']['safe_label']);
     }
 
     public function test_entitlements_resolve_default_plan_and_never_elevate_roles(): void

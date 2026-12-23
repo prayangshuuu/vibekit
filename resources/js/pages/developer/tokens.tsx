@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { useApiAction } from '@/hooks/use-api-action';
 import { useApiResource } from '@/hooks/use-api-resource';
+import { useModules } from '@/hooks/use-modules';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -35,6 +36,8 @@ function expiryFromDays(days: number): string {
 }
 
 export default function TokensPage() {
+    const isOn = useModules();
+    const available = (ability: string) => (!ability.startsWith('tickets:') || isOn('tickets')) && (!ability.startsWith('ai:') || isOn('ai'));
     const [name, setName] = useState('');
     const [abilities, setAbilities] = useState<string[]>(['profile:read']);
     const [expiresInDays, setExpiresInDays] = useState('30');
@@ -102,7 +105,7 @@ export default function TokensPage() {
                             </FormField>
                             <CheckboxGroup
                                 legend="Abilities"
-                                options={ABILITIES}
+                                options={ABILITIES.filter(available)}
                                 selected={abilities}
                                 onChange={setAbilities}
                                 error={abilities.length === 0 ? 'Select at least one ability.' : create.error?.field('abilities')}
@@ -129,7 +132,7 @@ export default function TokensPage() {
                                             <div className="min-w-0">
                                                 <p className="font-medium break-words">{token.name}</p>
                                                 <div className="mt-1 flex flex-wrap gap-1">
-                                                    {token.abilities.map((ability) => (
+                                                    {token.abilities.filter(available).map((ability) => (
                                                         <Badge key={ability} variant="secondary" className="font-mono">
                                                             {ability}
                                                         </Badge>

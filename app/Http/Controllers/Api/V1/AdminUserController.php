@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AdminUserActionRequest;
 use App\Models\AuditEvent;
 use App\Models\User;
 use App\Services\AdminUserActionService;
+use App\Support\Api\Pagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,7 +39,7 @@ class AdminUserController extends Controller
             $query->where('status', $status);
         }
 
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = Pagination::perPage($request);
         $paginator = $query->paginate($perPage);
 
         return response()->json([
@@ -57,22 +59,13 @@ class AdminUserController extends Controller
                     ? Carbon::parse($u->reset_required_at)->toIso8601String()
                     : null,
             ])->all(),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 
-    public function action(Request $request, User $user, AdminUserActionService $actions): JsonResponse
+    public function action(AdminUserActionRequest $request, User $user, AdminUserActionService $actions): JsonResponse
     {
-        $validated = $request->validate([
-            'action' => ['required', 'string', 'in:suspend,unsuspend,require_reset,revoke_sessions,change_role'],
-            'reason' => ['required', 'string', 'min:3', 'max:500'],
-            'role' => ['sometimes', 'string', 'in:user,admin'],
-            'suspended_until' => ['sometimes', 'nullable', 'date'],
-        ]);
+        $validated = $request->validated();
 
         /** @var User $actor */
         $actor = $request->user();
@@ -103,7 +96,7 @@ class AdminUserController extends Controller
 
     public function auditEvents(Request $request): JsonResponse
     {
-        $perPage = min(max((int) $request->query('per_page', 25), 1), 100);
+        $perPage = Pagination::perPage($request, 25);
         $query = AuditEvent::query()->orderByDesc('id');
 
         $action = trim((string) $request->query('action', ''));
@@ -127,11 +120,7 @@ class AdminUserController extends Controller
                 'metadata' => $event->metadata,
                 'occurred_at' => Carbon::parse($event->occurred_at)->toIso8601String(),
             ], $items),
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-            ],
+            'meta' => Pagination::meta($paginator),
         ]);
     }
 }

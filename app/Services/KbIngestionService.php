@@ -168,16 +168,18 @@ class KbIngestionService
             return [];
         }
 
+        $chunkWords = max(1, (int) config('vibekit.ai.rag.chunk_words', self::CHUNK_WORDS));
+        $overlapWords = max(0, (int) config('vibekit.ai.rag.overlap_words', self::OVERLAP_WORDS));
         $chunks = [];
-        $step = max(1, self::CHUNK_WORDS - self::OVERLAP_WORDS);
+        $step = max(1, $chunkWords - $overlapWords);
         $total = count($words);
 
         for ($offset = 0; $offset < $total; $offset += $step) {
-            $slice = array_slice($words, $offset, self::CHUNK_WORDS);
+            $slice = array_slice($words, $offset, $chunkWords);
             if ($slice !== []) {
                 $chunks[] = implode(' ', $slice);
             }
-            if ($offset + self::CHUNK_WORDS >= $total) {
+            if ($offset + $chunkWords >= $total) {
                 break;
             }
         }

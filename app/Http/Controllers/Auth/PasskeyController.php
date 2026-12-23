@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Api\V1\PasskeyResource;
 use App\Models\User;
 use App\Services\PasskeyService;
 use App\Services\PendingLoginService;
@@ -45,12 +46,7 @@ class PasskeyController extends Controller
         );
 
         return response()->json([
-            'data' => [
-                'id' => (string) $passkey->id,
-                'name' => $passkey->name,
-                'created_at' => $passkey->created_at?->toIso8601String(),
-                'last_used_at' => $passkey->last_used_at?->toIso8601String(),
-            ],
+            'data' => PasskeyResource::make($passkey),
         ], 201);
     }
 

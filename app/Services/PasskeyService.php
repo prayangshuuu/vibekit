@@ -323,7 +323,9 @@ class PasskeyService
             subjectId: (string) $passkey->id,
         );
 
-        return $passkey->user;
+        return $passkey->user ?? throw ValidationException::withMessages([
+            'credential' => ['Passkey authentication failed.'],
+        ]);
     }
 
     public function rename(User $user, Passkey $passkey, string $name): Passkey

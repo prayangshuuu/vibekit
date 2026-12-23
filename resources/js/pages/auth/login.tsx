@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useApiAction } from '@/hooks/use-api-action';
+import { useModules } from '@/hooks/use-modules';
 import { useTurnstile } from '@/hooks/use-turnstile';
 import AuthLayout from '@/layouts/auth-layout';
 import { passkeyProblem, provePasskey } from '@/lib/passkeys';
@@ -28,17 +29,10 @@ interface LoginProps {
     demoLoginEnabled?: boolean;
     oauthProviders?: string[];
     turnstileSiteKey?: string | null;
-    registrationsOpen?: boolean;
 }
 
-export default function Login({
-    status,
-    canResetPassword,
-    demoLoginEnabled = false,
-    oauthProviders = [],
-    turnstileSiteKey = null,
-    registrationsOpen = true,
-}: LoginProps) {
+export default function Login({ status, canResetPassword, demoLoginEnabled = false, oauthProviders = [], turnstileSiteKey = null }: LoginProps) {
+    const isOn = useModules();
     const turnstile = useTurnstile(turnstileSiteKey, 'login');
     const [demoRole, setDemoRole] = useState<'user' | 'admin' | null>(null);
     const { data, setData, post, transform, processing, errors, reset } = useForm<LoginForm>({
@@ -195,7 +189,7 @@ export default function Login({
                     </div>
                 )}
 
-                {registrationsOpen && (
+                {isOn('registrations') && (
                     <div className="text-muted-foreground text-center text-sm">
                         Don't have an account? <TextLink href={route('register')}>Sign up</TextLink>
                     </div>

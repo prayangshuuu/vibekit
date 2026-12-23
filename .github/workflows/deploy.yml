@@ -131,6 +131,6 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           OPTS=(-i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes -o BatchMode=yes)
 
-          scp "${OPTS[@]}" compose.prod.yaml bin/remote-deploy "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+          scp "${OPTS[@]}" compose.prod.yaml bin/remote-deploy bin/backup "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
           # shellcheck disable=SC2029 # values are validated above and expanded here on purpose
           ssh "${OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "bash '$DEPLOY_PATH/remote-deploy' '$ACTION' '$IMAGE'"

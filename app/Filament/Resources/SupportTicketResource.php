@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\Module;
 use App\Filament\Actions\ServiceAction;
+use App\Filament\Concerns\BelongsToModule;
 use App\Filament\Resources\SupportTicketResource\Pages\ListSupportTickets;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
@@ -24,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SupportTicketResource extends Resource
 {
+    use BelongsToModule;
+
     protected static ?string $model = SupportTicket::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLifebuoy;
@@ -51,6 +55,11 @@ class SupportTicketResource extends Resource
                 ])
                 ->required(),
         ]);
+    }
+
+    protected static function module(): Module
+    {
+        return Module::Tickets;
     }
 
     public static function table(Table $table): Table

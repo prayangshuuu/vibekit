@@ -11,6 +11,7 @@ use App\Models\AiRun;
 use App\Models\AiTokenBudget;
 use App\Models\KbDocument;
 use App\Models\User;
+use App\Support\Ai\TransientProviderException;
 use App\Support\Api\ApiException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Crypt;
@@ -28,6 +29,14 @@ class AiRunService
     public const MAX_OUTPUT_TOKENS = 1_024;
 
     public const MAX_HISTORY_EXCHANGES = 6;
+
+    /** Ceiling for instructions, input, history and retrieved context together. */
+    public const MAX_PROMPT_TOKENS = 8_192;
+
+    /** One request, plus the single corrective retry. */
+    private const MAX_PROVIDER_CALLS = 2;
+
+    private const CORRECTION = "\nYour previous response was invalid JSON or failed schema validation. Return ONLY valid JSON matching the schema.";
 
     public function __construct(
         private readonly RuntimeSettingsService $settings,
@@ -117,7 +126,7 @@ class AiRunService
             ]);
         }
 
-        $estimatedTokens = min(8192, (int) ceil(mb_strlen($normalizedInput, 'UTF-8') / 4) + self::MAX_OUTPUT_TOKENS);
+        $estimatedTokens = $this->estimateRunTokens($user, $version, $normalizedInput, $history);
 
         $run = DB::transaction(function () use ($user, $version, $normalizedInput, $conversationId, $idempotencyKey, $estimatedTokens): AiRun {
             $this->reserveBudget($user, $estimatedTokens);
@@ -153,7 +162,10 @@ class AiRunService
         return $run;
     }
 
-    public function execute(AiRun $run): AiRun
+    /**
+     * With $canRetry, a run that hits a temporary provider problem goes back to "queued" and keeps its token reservation.
+     */
+    public function execute(AiRun $run, bool $canRetry = false): AiRun
     {
         $claimed = AiRun::query()
             ->whereKey($run->id)
@@ -210,27 +222,19 @@ class AiRunService
             $history = $this->loadHistory($user, $promptKey, $run->conversation_id);
 
             $contextSnippets = [];
-            $hasEligibleDocs = KbDocument::query()
-                ->whereNotNull('active_revision_id')
-                ->where('visibility', '!=', 'hidden')
-                ->where(function ($q) use ($user): void {
-                    $q->where('visibility', 'global')
-                        ->orWhere(fn ($pq) => $pq->where('visibility', 'private')->where('owner_id', $user->id));
-                })
-                ->exists();
-
-            if ($hasEligibleDocs) {
+            if ($this->hasEligibleDocuments($user)) {
                 $contextSnippets = $this->retrieval->retrieve($user, $run->input_text);
             }
 
-            $delimitedInput = $this->buildDelimitedPromptInput($run->input_text, $history, $contextSnippets);
+            $delimitedInput = $this->buildBoundedPromptInput($version->system_prompt, $run->input_text, $history, $contextSnippets);
 
+            $maxOutputTokens = $this->maxOutputTokens();
             $response = $this->gemini->generateStructured(
                 model: $version->model,
                 systemPrompt: $version->system_prompt,
                 userInput: $delimitedInput,
                 responseSchema: $version->response_schema,
-                maxOutputTokens: self::MAX_OUTPUT_TOKENS,
+                maxOutputTokens: $maxOutputTokens,
             );
 
             $totalInputTokens += $response['input_tokens'];
@@ -241,10 +245,10 @@ class AiRunService
             if ($decoded === null) {
                 $retryResponse = $this->gemini->generateStructured(
                     model: $version->model,
-                    systemPrompt: $version->system_prompt."\nYour previous response was invalid JSON or failed schema validation. Return ONLY valid JSON matching the schema.",
+                    systemPrompt: $version->system_prompt.self::CORRECTION,
                     userInput: $delimitedInput,
                     responseSchema: $version->response_schema,
-                    maxOutputTokens: self::MAX_OUTPUT_TOKENS,
+                    maxOutputTokens: $maxOutputTokens,
                 );
                 $totalInputTokens += $retryResponse['input_tokens'];
                 $totalOutputTokens += $retryResponse['output_tokens'];
@@ -269,6 +273,13 @@ class AiRunService
                 return $run->refresh();
             }
         } catch (\Throwable $e) {
+            // Tokens already spent must be settled now, so only an attempt that used none is repeated.
+            if ($canRetry && $e instanceof TransientProviderException && $totalInputTokens + $totalOutputTokens === 0) {
+                AiRun::query()->whereKey($run->id)->where('status', 'running')->update(['status' => 'queued']);
+
+                return $run->refresh();
+            }
+
             report($e);
 
             $this->finish($run, $user, [
@@ -398,7 +409,10 @@ class AiRunService
     {
         $today = now()->toDateString();
 
-        foreach ([['global', self::DAILY_GLOBAL_CAP], ['user:'.$user->id, self::DAILY_USER_CAP]] as [$scope, $limit]) {
+        $globalCap = max(1, (int) config('vibekit.ai.daily_global_cap', self::DAILY_GLOBAL_CAP));
+        $userCap = max(1, (int) config('vibekit.ai.daily_user_cap', self::DAILY_USER_CAP));
+
+        foreach ([['global', $globalCap], ['user:'.$user->id, $userCap]] as [$scope, $limit]) {
             AiTokenBudget::query()->insertOrIgnore([
                 'scope' => $scope,
                 'budget_date' => $today,
@@ -460,7 +474,7 @@ class AiRunService
             ->where('prompt_key', $promptKey)
             ->where('conversation_id', trim($conversationId))
             ->orderByDesc('id')
-            ->limit(self::MAX_HISTORY_EXCHANGES * 2)
+            ->limit(max(0, (int) config('vibekit.ai.max_history_exchanges', self::MAX_HISTORY_EXCHANGES)) * 2)
             ->get()
             ->reverse()
             ->values();
@@ -513,6 +527,72 @@ class AiRunService
             'h' => $history,
             'i' => $normalizedInput,
         ]));
+    }
+
+    private function hasEligibleDocuments(User $user): bool
+    {
+        return KbDocument::query()
+            ->whereNotNull('active_revision_id')
+            ->where('visibility', '!=', 'hidden')
+            ->where(function ($q) use ($user): void {
+                $q->where('visibility', 'global')
+                    ->orWhere(fn ($pq) => $pq->where('visibility', 'private')->where('owner_id', $user->id));
+            })
+            ->exists();
+    }
+
+    /**
+     * The most this run can use, so runs side by side cannot pass the daily limit before they are settled.
+     *
+     * @param  list<array{role: string, content: string}>  $history
+     */
+    private function estimateRunTokens(User $user, AiPromptVersion $version, string $input, array $history): int
+    {
+        $instructions = $version->system_prompt.self::CORRECTION;
+        $required = $this->estimateTokens($instructions.$this->buildDelimitedPromptInput($input, [], []));
+        $wanted = $this->estimateTokens($instructions.$this->buildDelimitedPromptInput($input, $history, []))
+            + ($this->hasEligibleDocuments($user) ? KbRetrievalService::MAX_CONTEXT_TOKENS : 0);
+
+        // Optional parts are trimmed to the ceiling. Instructions and input never are.
+        $prompt = max($required, min(self::MAX_PROMPT_TOKENS, $wanted));
+
+        return self::MAX_PROVIDER_CALLS * ($prompt + $this->maxOutputTokens());
+    }
+
+    private function maxOutputTokens(): int
+    {
+        return max(1, (int) config('vibekit.ai.max_output_tokens', self::MAX_OUTPUT_TOKENS));
+    }
+
+    /** About four characters per token in English. Counting bytes keeps the estimate high enough for other scripts. */
+    private function estimateTokens(string $text): int
+    {
+        return (int) ceil(strlen($text) / 4);
+    }
+
+    /**
+     * Fit the prompt under the ceiling by dropping the least relevant context first, then the oldest history.
+     *
+     * @param  list<array{role: string, content: string}>  $history
+     * @param  list<array{chunk_id: int, document_id: int, title: string, content: string, similarity: float, token_count: int}>  $context
+     */
+    private function buildBoundedPromptInput(string $systemPrompt, string $inputText, array $history, array $context): string
+    {
+        while (true) {
+            $prompt = $this->buildDelimitedPromptInput($inputText, $history, $context);
+            $fits = $this->estimateTokens($systemPrompt.self::CORRECTION.$prompt) <= self::MAX_PROMPT_TOKENS;
+
+            if ($fits || ($context === [] && $history === [])) {
+                return $prompt;
+            }
+
+            if ($context !== []) {
+                array_pop($context);
+            } else {
+                // A question and its answer are dropped together.
+                $history = array_slice($history, 2);
+            }
+        }
     }
 
     /**
@@ -609,7 +689,8 @@ class AiRunService
         }
 
         $trimmed = trim($input);
-        if ($trimmed === '' || mb_strlen($trimmed, 'UTF-8') > self::MAX_INPUT_CHARS) {
+        $maxInputChars = max(1, (int) config('vibekit.ai.max_input_chars', self::MAX_INPUT_CHARS));
+        if ($trimmed === '' || mb_strlen($trimmed, 'UTF-8') > $maxInputChars) {
             throw ValidationException::withMessages(['input' => ['Input must be between 1 and 8000 characters.']]);
         }
 

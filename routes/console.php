@@ -2,22 +2,20 @@
 
 use App\Jobs\CleanupExpiredUploadsJob;
 use App\Jobs\PurgeDeletedAccountJob;
+use App\Jobs\RecordWorkerHeartbeatJob;
 use App\Models\AccountDeletion;
 use App\Services\AiRunService;
 use App\Services\WebhookService;
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 Schedule::call(fn (AiRunService $aiRuns): int => $aiRuns->failStale())
     ->name('ai:fail-stale-runs')->everyMinute()->onOneServer()->withoutOverlapping(10);
 
 Schedule::call(fn (WebhookService $webhooks): int => $webhooks->recoverStale())
     ->name('webhooks:recover-stale')->everyMinute()->onOneServer()->withoutOverlapping(10);
+
+Schedule::job(new RecordWorkerHeartbeatJob)->everyMinute()->onOneServer();
+Schedule::command('ops:check')->everyFiveMinutes()->onOneServer()->withoutOverlapping(10);
 
 Schedule::job(new CleanupExpiredUploadsJob)->hourly()->onOneServer();
 

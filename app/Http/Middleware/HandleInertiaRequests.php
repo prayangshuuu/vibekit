@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\Module;
 use App\Models\ImpersonationSession;
 use App\Services\BrandingService;
 use App\Services\ImpersonationService;
@@ -46,6 +47,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'branding' => $this->branding->publicBranding(),
+            'modules' => Module::states(),
             'auth' => [
                 'user' => $effectiveUser,
                 'real_user_id' => $request->user()?->getKey(),

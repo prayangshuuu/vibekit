@@ -9,6 +9,8 @@ use RuntimeException;
 
 class KbRetrievalService
 {
+    public const MAX_CONTEXT_TOKENS = 2_000;
+
     public function __construct(private readonly GeminiClientInterface $gemini) {}
 
     /**
@@ -19,7 +21,7 @@ class KbRetrievalService
         string $queryText,
         int $topK = 5,
         float $minSimilarity = 0.65,
-        int $maxContextTokens = 2000,
+        int $maxContextTokens = self::MAX_CONTEXT_TOKENS,
     ): array {
         $model = (string) config('services.gemini.embedding_model', 'gemini-embedding-001');
         $dims = (int) config('services.gemini.embedding_dimensions', 768);
@@ -56,20 +58,21 @@ class KbRetrievalService
               AND c.embedding IS NOT NULL
               AND d.visibility <> 'hidden'
               AND (d.visibility = 'global' OR (d.visibility = 'private' AND d.owner_id = ?))
-              AND (1 - (c.embedding <=> ?::vector)) >= ?
             ORDER BY c.embedding <=> ?::vector ASC
             LIMIT ?
         ";
 
-        $rows = DB::select($sql, [$literal, $profile, $user->id, $literal, $minSimilarity, $literal, $topK]);
+        $bindings = [$literal, $profile, $user->id, $literal, $topK];
+        $rows = DB::select($sql, $bindings);
 
-        // Exact filtered fallback if ANN underfills
+        // The similarity cutoff is applied below, not in SQL. Too few rows here therefore means the index
+        // missed permitted chunks, never that they were poor matches, and only that is worth an exact scan.
         if (count($rows) < $topK) {
-            $rows = DB::transaction(static function () use ($sql, $literal, $profile, $user, $minSimilarity, $topK): array {
+            $rows = DB::transaction(static function () use ($sql, $bindings): array {
                 DB::statement('SET LOCAL enable_indexscan = off');
                 DB::statement('SET LOCAL enable_bitmapscan = off');
 
-                return DB::select($sql, [$literal, $profile, $user->id, $literal, $minSimilarity, $literal, $topK]);
+                return DB::select($sql, $bindings);
             });
         }
 
@@ -77,6 +80,11 @@ class KbRetrievalService
         $usedTokens = 0;
 
         foreach ($rows as $row) {
+            // Rows come nearest first, so the rest are further away still.
+            if ((float) $row->similarity < $minSimilarity) {
+                break;
+            }
+
             $tokens = (int) $row->token_count;
             if ($usedTokens + $tokens > $maxContextTokens && $selected !== []) {
                 break;

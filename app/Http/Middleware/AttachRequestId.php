@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -17,6 +18,8 @@ class AttachRequestId
             : (string) Str::ulid();
 
         $request->attributes->set('request_id', $requestId);
+        // Laravel adds this to every log entry, including those from jobs this request queues.
+        Context::add('request_id', $requestId);
 
         /** @var Response $response */
         $response = $next($request);

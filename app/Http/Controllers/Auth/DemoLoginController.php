@@ -49,14 +49,17 @@ class DemoLoginController extends Controller
 
         $user = DB::transaction(function () use ($role): User {
             $isAdmin = $role === UserRole::Admin->value;
-            $email = $isAdmin ? 'demo.admin@vibekit.local' : 'demo.user@vibekit.local';
+            $email = $isAdmin
+                ? (string) config('vibekit.demo.admin_email', 'demo.admin@vibekit.local')
+                : (string) config('vibekit.demo.user_email', 'demo.user@vibekit.local');
+            $password = (string) config('vibekit.demo.password', 'password');
 
             $user = User::query()->where('email_normalized', $email)->first() ?? new User;
             $user->forceFill([
                 'name' => $isAdmin ? 'Demo Admin' : 'Demo User',
                 'email' => $email,
                 'email_normalized' => $email,
-                'password' => Hash::make('password'),
+                'password' => Hash::make($password),
                 'role' => $isAdmin ? UserRole::Admin->value : UserRole::User->value,
                 'status' => 'active',
                 'email_verified_at' => $user->email_verified_at ?? now(),
