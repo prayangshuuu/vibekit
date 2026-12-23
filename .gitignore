@@ -54,5 +54,11 @@ vibecoding-notes/
 /storage/logs/*.log
 /storage/framework/views/*.php
 /storage/framework/cache/*
-/storage/app/openapi/
+/storage/framework/sessions/*
+/storage/framework/testing/*
+!/storage/framework/*/.gitignore
+/storage/app/*
 /bootstrap/cache/*.php
+/backups/
+*.dump
+*.pem
