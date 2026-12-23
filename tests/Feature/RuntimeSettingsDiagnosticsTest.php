@@ -134,7 +134,7 @@ class RuntimeSettingsDiagnosticsTest extends TestCase
 
         $this->assertSame('Configured', $diagnostics['app_key']);
         $this->assertSame('Configured', $diagnostics['database']);
-        $this->assertSame(DB::getDriverName() === 'pgsql' ? 'Configured' : 'Missing', $diagnostics['pgvector']);
+        $this->assertSame(in_array(DB::getDriverName(), ['pgsql', 'mariadb'], true) ? 'Configured' : 'Missing', $diagnostics['pgvector']);
 
         foreach ($diagnostics as $status) {
             $this->assertContains($status, ['Configured', 'Missing']);

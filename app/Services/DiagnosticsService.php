@@ -45,6 +45,11 @@ class DiagnosticsService
     private function checkPgvector(): string
     {
         try {
+            if (DB::getDriverName() === 'mariadb') {
+                DB::selectOne("SELECT VEC_FromText('[1]') AS v");
+
+                return 'Configured';
+            }
             if (DB::getDriverName() !== 'pgsql') {
                 return 'Missing';
             }

@@ -80,7 +80,12 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // As on PostgreSQL: UTC timestamps, and reads that see rows other requests have just committed.
+            'timezone' => '+00:00',
+            'isolation_level' => 'READ COMMITTED',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
+                // Count matched rows, not only changed ones, as PostgreSQL does.
+                (defined('Pdo\Mysql::ATTR_FOUND_ROWS') ? Mysql::ATTR_FOUND_ROWS : PDO::MYSQL_ATTR_FOUND_ROWS) => true,
                 (defined('Pdo\Mysql::ATTR_SSL_CA') ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],

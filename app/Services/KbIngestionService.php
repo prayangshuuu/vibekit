@@ -127,9 +127,14 @@ class KbIngestionService
                         'embedding_profile' => $revision->embedding_profile,
                     ]);
 
-                    if (DB::getDriverName() === 'pgsql') {
+                    $toVector = match (DB::getDriverName()) {
+                        'pgsql' => '?::vector',
+                        'mariadb' => 'VEC_FromText(?)',
+                        default => null,
+                    };
+                    if ($toVector !== null) {
                         $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $row['vector'])).']';
-                        DB::update('UPDATE kb_chunks SET embedding = ?::vector WHERE id = ?', [$literal, $chunk->id]);
+                        DB::update("UPDATE kb_chunks SET embedding = {$toVector} WHERE id = ?", [$literal, $chunk->id]);
                     }
                 }
 

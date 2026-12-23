@@ -38,9 +38,11 @@ class KbRetrievalService
             throw new RuntimeException('Query embedding dimension mismatch.');
         }
 
-        if (DB::getDriverName() !== 'pgsql') {
+        $driver = DB::getDriverName();
+        if (! in_array($driver, ['pgsql', 'mariadb'], true)) {
             return [];
         }
+        $distance = $driver === 'mariadb' ? 'VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(?))' : '(c.embedding <=> ?::vector)';
 
         $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $queryVector)).']';
 
@@ -51,14 +53,14 @@ class KbRetrievalService
                 d.title,
                 c.content,
                 c.token_count,
-                (1 - (c.embedding <=> ?::vector)) AS similarity
+                (1 - {$distance}) AS similarity
             FROM kb_chunks c
             INNER JOIN kb_documents d ON d.id = c.document_id AND d.active_revision_id = c.revision_id
             WHERE c.embedding_profile = ?
               AND c.embedding IS NOT NULL
               AND d.visibility <> 'hidden'
               AND (d.visibility = 'global' OR (d.visibility = 'private' AND d.owner_id = ?))
-            ORDER BY c.embedding <=> ?::vector ASC
+            ORDER BY {$distance} ASC
             LIMIT ?
         ";
 
@@ -67,7 +69,7 @@ class KbRetrievalService
 
         // The similarity cutoff is applied below, not in SQL. Too few rows here therefore means the index
         // missed permitted chunks, never that they were poor matches, and only that is worth an exact scan.
-        if (count($rows) < $topK) {
+        if ($driver === 'pgsql' && count($rows) < $topK) {
             $rows = DB::transaction(static function () use ($sql, $bindings): array {
                 DB::statement('SET LOCAL enable_indexscan = off');
                 DB::statement('SET LOCAL enable_bitmapscan = off');

@@ -124,7 +124,7 @@ class AiRagCacheAndHistoryTest extends TestCase
 
         $this->assertFalse((bool) $r3->json('data.cache_hit'));
         $this->assertSame(3, $spy->generateCalls);
-        if (DB::getDriverName() === 'pgsql') {
+        if (in_array(DB::getDriverName(), ['pgsql', 'mariadb'], true)) {
             // Vector retrieval needs pgvector; the SQLite test connection returns no context.
             $this->assertStringContainsString('<retrieved_context>', $spy->lastUserInput);
             $this->assertStringContainsString('Refunds are available within 30 days.', $spy->lastUserInput);

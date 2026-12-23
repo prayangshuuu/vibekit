@@ -104,7 +104,7 @@ class KbVectorTest extends TestCase
 
     public function test_scoped_retrieval_enforces_visibility_threshold_and_profile_isolation(): void
     {
-        if (DB::getDriverName() !== 'pgsql') {
+        if (! in_array(DB::getDriverName(), ['pgsql', 'mariadb'], true)) {
             $this->markTestSkipped('Vector retrieval requires PostgreSQL with pgvector.');
         }
 
@@ -173,7 +173,8 @@ class KbVectorTest extends TestCase
             'embedding_profile' => 'legacy-model:768',
         ]);
         $literal = '['.implode(',', array_map(static fn (float $v): string => sprintf('%.8F', $v), $vecMatch)).']';
-        DB::update('UPDATE kb_chunks SET embedding = ?::vector WHERE id = ?', [$literal, $mismatchedChunk->id]);
+        $toVector = DB::getDriverName() === 'mariadb' ? 'VEC_FromText(?)' : '?::vector';
+        DB::update("UPDATE kb_chunks SET embedding = {$toVector} WHERE id = ?", [$literal, $mismatchedChunk->id]);
 
         // Query using vecMatch
         $this->app->instance(GeminiClientInterface::class, new class($vecMatch) implements GeminiClientInterface
