@@ -93,6 +93,11 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 
+if ! docker compose run --rm --no-deps web test -f composer.json; then
+    echo "Error: Docker cannot see this folder. Move the project into your home folder, such as ~/projects, and run ./bin/setup again." >&2
+    exit 1
+fi
+
 echo "==> Installing Composer and NPM dependencies inside web container"
 docker compose run --rm --no-deps web bash -lc "
     composer install --no-interaction --prefer-dist &&
