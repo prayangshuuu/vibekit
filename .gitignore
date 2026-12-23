@@ -3,9 +3,15 @@
 GEMINI.md
 CODEX.md
 MASTER_PROMPT.md
-.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/vibekit/
 .codex/
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/vibekit/
 .cursor/
 .cursorrules
 .windsurf/
