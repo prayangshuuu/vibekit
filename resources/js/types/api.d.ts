@@ -2513,7 +2513,7 @@ export interface operations {
                             device: "Mobile" | "Desktop";
                             /** @enum {string} */
                             browser: "Chrome" | "Firefox" | "Browser";
-                            ip: string;
+                            ip: string | "Hidden";
                             last_active_at: string;
                             current: boolean;
                         }[];
