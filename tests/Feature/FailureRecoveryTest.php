@@ -156,7 +156,7 @@ class FailureRecoveryTest extends TestCase
     {
         Queue::fake();
         Http::fake(['*' => Http::response('', 503)]);
-        $this->freezeTime();
+        $this->freezeSecond();
         $delivery = $this->delivery($this->endpoint(User::factory()->create()), ['status' => 'pending']);
 
         $total = 0;
