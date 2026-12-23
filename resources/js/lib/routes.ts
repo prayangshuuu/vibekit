@@ -5,6 +5,7 @@ export const APP_ROUTES = {
     'tickets.index': '/tickets',
     'ai.index': '/ai',
     'referrals.index': '/referrals',
+    // make:module adds new modules above this line.
     'developer.tokens': '/developer/tokens',
     'developer.webhooks': '/developer/webhooks',
     'security.account': '/security/account',

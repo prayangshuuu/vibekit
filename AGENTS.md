@@ -8,11 +8,12 @@ vibekit is a Laravel 12 + Inertia 3 + React 19 SaaS boilerplate with a Filament 
 |---|---|
 | Set up and start everything (Docker) | `./bin/setup` |
 | Start without Docker | `composer run dev` |
+| Create a new feature | `php artisan make:module Project` |
+| Check only what you changed | `./bin/check` (`--fix` also formats) |
 | Every check CI runs, except E2E | `./bin/ci` |
 | One PHP test | `./vendor/bin/phpunit --filter SupportTicketsTest` |
 | Frontend tests | `npm test` |
 | Browser tests | `npm run build && npm run test:e2e` |
-| Fix formatting | `./vendor/bin/pint && npm run format` |
 | Static analysis | `./vendor/bin/phpstan analyse --memory-limit=1G && npm run types` |
 
 PHPUnit uses in-memory SQLite and the E2E suite a throwaway SQLite file, so neither touches development data.
@@ -31,6 +32,18 @@ PHPUnit uses in-memory SQLite and the E2E suite a throwaway SQLite file, so neit
 | `resources/js/components` | Shared React components; `ui/` holds shadcn/ui |
 | `resources/js/hooks`, `resources/js/lib` | Hooks, API client, formatting, routes |
 | `tests/Feature`, `resources/js/__tests__`, `e2e` | PHPUnit, Vitest and Playwright tests |
+
+## Adding a feature
+
+Start with `php artisan make:module Project`. It creates a working, tested feature that belongs to a user: migration, model, factory, policy, service, requests, v1 API, page and navigation item. Then change the example fields to what you need. [docs/FIRST_FEATURE.md](docs/FIRST_FEATURE.md) shows a full example.
+
+Leave the `// make:module` comments in place: they mark where the command adds code. Modules it creates are always on. To let admins switch one off, follow how `App\Enums\Module` is used for tickets.
+
+After each change run `./bin/check`, and run `./bin/ci` before opening a pull request.
+
+## Laravel Boost
+
+`.mcp.json` connects agents to [Laravel Boost](https://github.com/laravel/boost), which can read the routes, database schema, logs and documentation for the installed versions. It only runs locally. Use it to look things up instead of guessing.
 
 ## Rules
 

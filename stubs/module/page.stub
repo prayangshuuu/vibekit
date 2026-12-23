@@ -1,0 +1,146 @@
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ErrorNotice } from '@/components/error-notice';
+import { FormField } from '@/components/form-field';
+import { pagedPath, Pagination } from '@/components/pagination';
+import { ResourceView } from '@/components/resource-view';
+import { SubmitButton } from '@/components/submit-button';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useApiAction } from '@/hooks/use-api-action';
+import { useApiResource } from '@/hooks/use-api-resource';
+import WorkspacePage from '@/layouts/workspace-page';
+import { apiRequest } from '@/lib/api';
+import { toast } from '@/lib/toast';
+import { type ApiSchemas } from '@/types';
+import { type FormEvent, useState } from 'react';
+
+type {{ Model }} = ApiSchemas['{{ Model }}Resource'];
+
+const PATH = '/api/v1/{{ path }}';
+
+export default function {{ Model }}Index() {
+    const [page, setPage] = useState(1);
+    const [editing, setEditing] = useState<{{ Model }} | null>(null);
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const records = useApiResource<{{ Model }}[]>(pagedPath(PATH, page));
+    const { run, pending, error } = useApiAction();
+
+    function edit(record: {{ Model }} | null) {
+        setEditing(record);
+        setName(record?.name ?? '');
+        setDescription(record?.description ?? '');
+    }
+
+    async function handleSave(event: FormEvent) {
+        event.preventDefault();
+        const body = { name, description: description || null };
+        const result = await run('save', () =>
+            editing ? apiRequest(`${PATH}/${editing.id}`, { method: 'PATCH', body }) : apiRequest(PATH, { method: 'POST', body }),
+        );
+        if (result.ok) {
+            toast('{{ Label }} saved.', 'success');
+            edit(null);
+            await records.reload();
+        }
+    }
+
+    async function handleDelete(record: {{ Model }}) {
+        const result = await run(record.id, () => apiRequest(`${PATH}/${record.id}`, { method: 'DELETE' }));
+        if (result.ok) {
+            toast('{{ Label }} deleted.', 'success');
+            if (editing?.id === record.id) {
+                edit(null);
+            }
+            if (page > 1 && records.data?.length === 1) {
+                setPage(page - 1);
+            } else {
+                await records.reload();
+            }
+        }
+    }
+
+    return (
+        <WorkspacePage title="{{ Labels }}" description="Create and manage your {{ labels }}." href="/{{ path }}">
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{editing ? 'Edit {{ label }}' : 'New {{ label }}'}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={(event) => void handleSave(event)} className="space-y-4">
+                            <ErrorNotice error={error} />
+                            <FormField id="{{ path }}-name" label="Name" error={error?.field('name')}>
+                                {(control) => <Input {...control} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />}
+                            </FormField>
+                            <FormField id="{{ path }}-description" label="Description" error={error?.field('description')}>
+                                {(control) => (
+                                    <Textarea {...control} value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={5000} />
+                                )}
+                            </FormField>
+                            <div className="flex gap-2">
+                                <SubmitButton pending={pending === 'save'} disabled={pending !== null}>
+                                    Save
+                                </SubmitButton>
+                                {editing && (
+                                    <Button type="button" variant="outline" onClick={() => edit(null)}>
+                                        Cancel
+                                    </Button>
+                                )}
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Your {{ labels }}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <ResourceView resource={records} empty="No {{ labels }} yet.">
+                            {(items) => (
+                                <ul className="divide-y rounded-md border">
+                                    {items.map((record) => (
+                                        <li key={record.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                                            <div className="min-w-0">
+                                                <p className="font-medium break-words">{record.name}</p>
+                                                {record.description && (
+                                                    <p className="text-muted-foreground text-sm break-words">{record.description}</p>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    aria-label={`Edit ${record.name}`}
+                                                    disabled={pending !== null}
+                                                    onClick={() => edit(record)}
+                                                >
+                                                    Edit
+                                                </Button>
+                                                <ConfirmDialog
+                                                    trigger="Delete"
+                                                    triggerLabel={`Delete ${record.name}`}
+                                                    title="Delete this {{ label }}?"
+                                                    description="This cannot be undone."
+                                                    confirmLabel="Delete"
+                                                    pending={pending === record.id}
+                                                    disabled={pending !== null}
+                                                    onConfirm={() => void handleDelete(record)}
+                                                />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </ResourceView>
+                        <Pagination meta={records.meta} label="{{ Labels }}" onChange={setPage} />
+                    </CardContent>
+                </Card>
+            </div>
+        </WorkspacePage>
+    );
+}

@@ -71,13 +71,13 @@ You clone it, boot the stack with one command, and start shipping product featur
 Coding agents work best when a project tells them its rules and checks their work. vibekit does both:
 
 - **Agent instructions:** [AGENTS.md](AGENTS.md) lists the commands, structure and rules. [CLAUDE.md](CLAUDE.md) points Claude Code to the same file.
-- **One command to verify:** `./bin/ci` runs the formatting, static analysis, type, contract and test checks, so an agent can find and fix its own mistakes.
+- **Working features in one command:** `php artisan make:module Project` creates the migration, model, policy, service, API, page and tests.
+- **Fast feedback:** `./bin/check` checks only what changed and `./bin/ci` checks everything, so an agent can find and fix its own mistakes.
+- **Live project knowledge:** [Laravel Boost](https://github.com/laravel/boost) gives agents your routes, database schema, logs and version-matched docs over MCP.
 - **Typed from API to UI:** the frontend's API types are generated from the OpenAPI spec, so a mismatch fails the type check.
 - **Written-down decisions:** the [product requirements](docs/PRD.md), [schema](docs/SCHEMA_SPEC.md) and [ADRs](docs/ADR/README.md) give an agent the context behind the code.
 
-Run `./bin/setup`, open the project in your coding agent and describe the feature you want. For example:
-
-> Add a "Projects" module with a list page, a create form, v1 API endpoints and tests. Follow AGENTS.md and finish with `./bin/ci` passing.
+Run `./bin/setup`, open the project in your coding agent and describe the feature you want. [Build your first feature](docs/FIRST_FEATURE.md) has a full example and prompts to copy.
 
 ## Core capabilities
 
@@ -156,6 +156,7 @@ Full production runbook: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 | Area | Documents |
 |---|---|
+| **Getting started** | [Build your first feature](docs/FIRST_FEATURE.md) |
 | **Product** | [Product requirements (PRD)](docs/PRD.md) |
 | **API & Data** | [REST API specification](docs/API_SPEC.md) · [Database schema](docs/SCHEMA_SPEC.md) |
 | **Architecture** | [Architecture decision records (ADRs)](docs/ADR/README.md) |
@@ -169,7 +170,7 @@ Run the full local CI pipeline (Composer validation, Pint, PHPStan level 8, ESLi
 ./bin/ci
 ```
 
-Or run individual checks:
+While you work, `./bin/check` checks only the files you changed. Or run individual checks:
 
 ```bash
 ./vendor/bin/pint --test                         # PHP code style

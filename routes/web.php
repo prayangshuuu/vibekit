@@ -123,6 +123,7 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
             ->middleware(EnsureModuleEnabled::class.':ai')
             ->name('ai.index');
         Route::get('/security/account', fn () => Inertia::render('security/account'))->name('security.account');
+        // make:module adds new modules above this line.
     });
 });
 
