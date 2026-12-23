@@ -16,3 +16,7 @@ updates:
   - package-ecosystem: docker
     directory: /docker
     schedule: { interval: weekly }
+    # Upgrade PHP deliberately, together with the production image and CI.
+    ignore:
+      - dependency-name: php
+        update-types: [version-update:semver-major, version-update:semver-minor]
