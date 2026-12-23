@@ -34,6 +34,8 @@
 ## Contents
 
 - [Overview](#overview)
+- [Screenshots](#screenshots)
+- [Built for vibecoding](#built-for-vibecoding)
 - [Core capabilities](#core-capabilities)
 - [How it works](#how-it-works)
 - [Tech stack](#tech-stack)
@@ -55,8 +57,27 @@ You clone it, boot the stack with one command, and start shipping product featur
 |---|---|
 | **Who it's for** | Solo builders, startups, and teams shipping Laravel + React products fast |
 | **What it does** | Auth & MFA → Filament admin → Versioned API & webhooks → Optional Gemini AI & support modules |
-| **How it's built** | Laravel 12 · Inertia.js v2 + React 19 (strict TypeScript) · PostgreSQL 17 (`pgvector`) · Redis |
+| **How it's built** | Laravel 12 · Inertia.js v3 + React 19 (strict TypeScript) · PostgreSQL 17 (`pgvector`) · Redis |
 | **How it ships** | Docker Compose stack (`web`, `worker`, `scheduler`, `db`, `redis`, `mailpit`) + production compose & release scripts |
+
+## Screenshots
+
+| Dashboard | Admin panel |
+|---|---|
+| ![User dashboard](docs/images/dashboard.png) | ![Admin panel](docs/images/admin.png) |
+
+## Built for vibecoding
+
+Coding agents work best when a project tells them its rules and checks their work. vibekit does both:
+
+- **Agent instructions:** [AGENTS.md](AGENTS.md) lists the commands, structure and rules. [CLAUDE.md](CLAUDE.md) points Claude Code to the same file.
+- **One command to verify:** `./bin/ci` runs the formatting, static analysis, type, contract and test checks, so an agent can find and fix its own mistakes.
+- **Typed from API to UI:** the frontend's API types are generated from the OpenAPI spec, so a mismatch fails the type check.
+- **Written-down decisions:** the [product requirements](docs/PRD.md), [schema](docs/SCHEMA_SPEC.md) and [ADRs](docs/ADR/README.md) give an agent the context behind the code.
+
+Run `./bin/setup`, open the project in your coding agent and describe the feature you want. For example:
+
+> Add a "Projects" module with a list page, a create form, v1 API endpoints and tests. Follow AGENTS.md and finish with `./bin/ci` passing.
 
 ## Core capabilities
 
@@ -91,7 +112,7 @@ flowchart LR
 | Layer | Technology |
 |---|---|
 | **Backend** | PHP 8.4, Laravel 12, Fortify, Sanctum, Socialite, Filament 5, Dedoc Scramble (OpenAPI 3.1), Sentry |
-| **Frontend** | Inertia.js v2, React 19, TypeScript (strict), Tailwind CSS v4, Radix UI / shadcn/ui, Lucide Icons, Vite 6 |
+| **Frontend** | Inertia.js v3, React 19, TypeScript (strict), Tailwind CSS v4, Radix UI / shadcn/ui, Lucide Icons, Vite 6 |
 | **Data & Infra** | PostgreSQL 17 (`pgvector`), Redis, Mailpit, Docker & Docker Compose |
 | **Quality & Testing** | PHPUnit, Larastan (PHPStan level 8), Laravel Pint, Vitest, Testing Library, Playwright, ESLint, Prettier |
 
@@ -196,3 +217,19 @@ Security issues: see [SECURITY.md](SECURITY.md) for responsible disclosure.
 ## License
 
 Open-sourced under the [MIT license](LICENSE).
+
+---
+
+<p align="center">
+  <strong>vibekit</strong>: production-ready Laravel boilerplate built for fast vibecoding.
+  <br>
+  <a href="https://vibekit.prayangshu.com">Website</a>
+  ·
+  <a href="https://github.com/prayangshuuu/vibekit/issues">Issues</a>
+  ·
+  <a href="SECURITY.md">Security</a>
+  ·
+  <a href="LICENSE">MIT license</a>
+  <br>
+  <sub>Built by <a href="https://github.com/prayangshuuu">Prayangshu Biswas Hritwick</a></sub>
+</p>
