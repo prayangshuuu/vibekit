@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\{{ Model }};
+use App\Models\User;
+use Illuminate\Auth\Access\Response;
+
+class {{ Model }}Policy
+{
+    public function manage(User $actor, {{ Model }} ${{ model }}): Response
+    {
+        return ${{ model }}->user_id === $actor->id
+            ? Response::allow()
+            : Response::denyAsNotFound('The requested resource was not found.');
+    }
+}

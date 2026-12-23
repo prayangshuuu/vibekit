@@ -98,6 +98,18 @@ jobs:
           QUEUE_CONNECTION: sync
           SESSION_DRIVER: array
 
+      - name: Check a generated module
+        run: ./bin/check-module-generator
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: vibekit_test
+          DB_USERNAME: vibekit
+          DB_PASSWORD: vibekit_password
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+
   browser:
     name: Browser Tests
     runs-on: ubuntu-latest

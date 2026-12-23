@@ -1,0 +1,35 @@
+import {{ Model }}Page from '@/pages/{{ path }}/index';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { type ReactNode } from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
+
+vi.mock('@inertiajs/react', () => ({ Head: () => null }));
+vi.mock('@/layouts/app-layout', () => ({ default: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
+
+test('lists, creates and edits {{ labels }}', async () => {
+    const record = { id: '7', name: 'First', description: null, created_at: null };
+    const fetchMock = vi.fn((_url: string, init: RequestInit = {}) => {
+        const data = (init.method ?? 'GET') === 'GET' ? [record] : record;
+        return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const sent = (method: string) => fetchMock.mock.calls.filter(([, init]) => init?.method === method);
+
+    render(<{{ Model }}Page />);
+    expect(await screen.findByText('First')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Second' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent('POST')).toHaveLength(1));
+    expect(JSON.parse(String(sent('POST')[0]?.[1]?.body))).toEqual({ name: 'Second', description: null });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit First' })).toHaveProperty('disabled', false));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit First' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent('PATCH')[0]?.[0]).toBe('/api/v1/{{ path }}/7'));
+});

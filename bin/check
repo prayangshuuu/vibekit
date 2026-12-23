@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Checks only what changed since main, for quick feedback while you work. Run ./bin/ci before opening a pull request.
+# Usage: ./bin/check [--fix]
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+FIX=false
+case "${1:-}" in
+    '') ;;
+    --fix) FIX=true ;;
+    *) echo "Usage: ./bin/check [--fix]" >&2; exit 2 ;;
+esac
+
+BASE="$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || git rev-parse HEAD)"
+
+PHP=() APP=() TESTS=() JS=() UI=()
+ALL_TESTS=false
+while IFS= read -r file; do
+    case "$file" in
+        composer.lock | phpunit.xml | config/* | tests/TestCase.php | tests/bootstrap.php) ALL_TESTS=true ;;
+    esac
+    [ -f "$file" ] || continue
+    case "$file" in
+        *.blade.php) ;;
+        tests/*Test.php) PHP+=("$file"); TESTS+=("$file") ;;
+        tests/*.php) PHP+=("$file") ;;
+        app/*.php | database/*.php | routes/*.php) PHP+=("$file"); APP+=("$file") ;;
+        *.php) PHP+=("$file") ;;
+        resources/js/*.ts | resources/js/*.tsx) JS+=("$file"); UI+=("$file") ;;
+        *.ts | *.tsx | *.js) JS+=("$file") ;;
+        resources/*.css) UI+=("$file") ;;
+    esac
+done < <({ git diff --name-only "$BASE"; git ls-files --others --exclude-standard; } | sort -u)
+
+if [ ${#PHP[@]} -eq 0 ] && [ ${#JS[@]} -eq 0 ] && [ ${#UI[@]} -eq 0 ] && ! $ALL_TESTS; then
+    echo "No PHP or frontend changes to check."
+    exit 0
+fi
+
+if $FIX; then
+    [ ${#PHP[@]} -eq 0 ] || ./vendor/bin/pint "${PHP[@]}"
+    [ ${#JS[@]} -eq 0 ] || npx --no-install eslint --fix "${JS[@]}"
+    [ ${#UI[@]} -eq 0 ] || npx --no-install prettier --write "${UI[@]}"
+fi
+
+# Tests that name a changed class, as well as the changed tests.
+if ! $ALL_TESTS && [ ${#APP[@]} -gt 0 ]; then
+    for file in "${APP[@]}"; do
+        while IFS= read -r test; do TESTS+=("$test"); done < <(grep -rlw --include='*Test.php' -- "$(basename "$file" .php)" tests || true)
+    done
+fi
+
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
+NAMES=() PIDS=()
+start() {
+    local name="$1"
+    shift
+    "$@" >"$LOGS/$name" 2>&1 </dev/null &
+    NAMES+=("$name")
+    PIDS+=("$!")
+}
+
+[ ${#PHP[@]} -eq 0 ] || start pint ./vendor/bin/pint --test "${PHP[@]}"
+[ ${#APP[@]} -eq 0 ] || start phpstan ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G "${APP[@]}"
+if $ALL_TESTS; then
+    start phpunit php -d memory_limit=1G ./vendor/bin/phpunit
+elif [ ${#TESTS[@]} -gt 0 ]; then
+    UNIQUE=()
+    while IFS= read -r test; do UNIQUE+=("$test"); done < <(printf '%s\n' "${TESTS[@]}" | sort -u)
+    start phpunit php -d memory_limit=1G ./vendor/bin/phpunit "${UNIQUE[@]}"
+fi
+[ ${#JS[@]} -eq 0 ] || start eslint npx --no-install eslint "${JS[@]}"
+if [ ${#UI[@]} -gt 0 ]; then
+    start prettier npx --no-install prettier --check "${UI[@]}"
+    start types npm run --silent types
+    start vitest npx --no-install vitest related --run --passWithNoTests "${UI[@]}"
+fi
+
+FAILED=0
+for i in "${!PIDS[@]}"; do
+    STATUS=0
+    wait "${PIDS[$i]}" || STATUS=$?
+    if [ "$STATUS" -eq 0 ]; then
+        echo "ok    ${NAMES[$i]}"
+    else
+        FAILED=1
+        echo "FAIL  ${NAMES[$i]}"
+        tail -n 60 "$LOGS/${NAMES[$i]}"
+        if [ "$STATUS" -eq 139 ]; then
+            echo "      PHP $(php -r 'echo PHP_VERSION;') itself crashed, so this says nothing about your code. The project targets PHP 8.4."
+        fi
+    fi
+done
+
+[ "$FAILED" -eq 0 ] && echo "All checks on changed files passed. Run ./bin/ci before opening a pull request."
+exit "$FAILED"

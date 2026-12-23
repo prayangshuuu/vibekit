@@ -14,6 +14,7 @@ const workspaceItems: NavItem[] = [
     { title: 'Support Tickets', url: appRoute('tickets.index'), icon: LifeBuoy, module: 'tickets' },
     { title: 'AI Runs', url: appRoute('ai.index'), icon: Sparkles, module: 'ai' },
     { title: 'Referrals', url: appRoute('referrals.index'), icon: Gift, module: 'referrals' },
+    // make:module adds new modules above this line.
     { title: 'API Tokens', url: appRoute('developer.tokens'), icon: KeyRound },
     { title: 'Webhooks', url: appRoute('developer.webhooks'), icon: Webhook },
     { title: 'Sessions & Privacy', url: appRoute('security.account'), icon: Shield },

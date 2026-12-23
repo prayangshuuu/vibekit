@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Store{{ Model }}Request;
+use App\Http\Requests\Api\V1\Update{{ Model }}Request;
+use App\Http\Resources\Api\V1\{{ Model }}Resource;
+use App\Models\{{ Model }};
+use App\Models\User;
+use App\Services\{{ Model }}Service;
+use App\Support\Api\Pagination;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
+
+class {{ Model }}Controller extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $paginator = {{ Model }}::query()
+            ->where('user_id', $user->id)
+            ->orderByDesc('id')
+            ->paginate(Pagination::perPage($request));
+
+        /** @var list<{{ Model }}> $items */
+        $items = $paginator->items();
+
+        return response()->json([
+            'data' => {{ Model }}Resource::collection($items),
+            'meta' => Pagination::meta($paginator),
+        ]);
+    }
+
+    public function store(Store{{ Model }}Request $request, {{ Model }}Service $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([
+            'data' => {{ Model }}Resource::make($service->create($user, $request->validated())),
+        ], 201);
+    }
+
+    public function show({{ Model }} ${{ model }}): JsonResponse
+    {
+        Gate::authorize('manage', ${{ model }});
+
+        return response()->json([
+            'data' => {{ Model }}Resource::make(${{ model }}),
+        ]);
+    }
+
+    public function update(Update{{ Model }}Request $request, {{ Model }} ${{ model }}, {{ Model }}Service $service): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([
+            'data' => {{ Model }}Resource::make($service->update($user, ${{ model }}, $request->validated())),
+        ]);
+    }
+
+    public function destroy(Request $request, {{ Model }} ${{ model }}, {{ Model }}Service $service): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+        Gate::authorize('manage', ${{ model }});
+
+        $service->delete($user, ${{ model }});
+
+        return response()->noContent();
+    }
+}
