@@ -1,7 +1,7 @@
 ---
 name: vibekit
 description: Builds the user's app from an idea, starting from the vibekit template.
-argument-hint: My idea is ...
+argument-hint: "My idea is ... | App name: ... | Repo name: ... | Time: ..."
 disable-model-invocation: true
 metadata:
     internal: true

@@ -82,23 +82,34 @@ To add a single feature to vibekit, see [Build your first feature](docs/FIRST_FE
 
 ## How to vibecode your idea
 
-You need [Git](https://git-scm.com), [Docker](https://www.docker.com/products/docker-desktop/) and one coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
+If you can describe an idea in one sentence, you can make an app. You do not need to know how to code. It is made for hackathons, beginners and curious kids: you bring the idea, and your coding agent plans, builds and checks the app.
 
-### The short way
+> [!NOTE]
+> **Under 18?** Do this together with a parent or another adult. Coding agents have a minimum age and can cost money, so the account should be theirs. Leave out the flags in step 1 that skip permission prompts on a family computer, and never put your real address, school or passwords in your app.
 
-**1. Install the vibekit skill** (needs [Node.js](https://nodejs.org)):
+### Before you start
+
+Install these once, from top to bottom:
+
+1. [Docker Desktop](https://www.docker.com/products/docker-desktop/). Open it and leave it open.
+2. [Git](https://git-scm.com).
+3. One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
+4. Optional: the [GitHub CLI](https://cli.github.com). Sign in once with `gh auth login`, and your app is saved in a private GitHub repository automatically.
+
+You type the commands below into a **terminal**, a window for text commands. On a Mac, press `⌘ Space`, type `Terminal` and press Enter. On Windows, first [install WSL](https://learn.microsoft.com/windows/wsl/install), then open `Ubuntu` from the Start menu and install Git and the agent in there.
+
+### 1. Clone vibekit and open your agent in it
+
+Copy this into the terminal and press Enter:
 
 ```bash
-npx skills add prayangshuuu/vibekit -g
+git clone https://github.com/prayangshuuu/vibekit.git
+cd vibekit
 ```
 
-The skill clones this repository for every app you start, and does not work without it. If you would rather not install anything, clone the repo yourself and open your agent in it. The skill is included:
+**This folder becomes your app and your new repository.** You do not have to rename anything: your agent does it first. The vibekit skill is already in it, so there is nothing else to install.
 
-```bash
-git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
-```
-
-**2. Open your agent without permission prompts:**
+Then start the agent. These commands let it work without asking for permission at every step:
 
 | Agent | Command |
 |---|---|
@@ -109,21 +120,93 @@ git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
 > [!WARNING]
 > In this mode the agent runs any command without asking, with access to your files and accounts. Use a virtual machine, or a computer without important data. Without the flag everything below still works, but you have to approve each step.
 
-**3. Tell it your idea:**
+### 2. Tell it your idea
+
+Copy this and fill it in:
 
 ```text
-/vibekit My idea is an app where neighbours lend each other tools
+/vibekit
+My idea is: an app where neighbours lend each other tools
+App name: ToolShare
+Repo name: toolshare
+Time: 24 hours
 ```
 
-In Codex, write `$vibekit` instead of `/vibekit`.
+In Codex, write `$vibekit` instead of `/vibekit`. Use any language, and any idea: small, silly or huge. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
 
-It asks a few questions once and then does the rest: it clones vibekit, renames the project, replaces the Git history with commits by you, writes `docs/PLAN.md`, has a second agent look for missing must-have features, removes what you do not need, writes the build prompts and carries them out one by one. If it stops, say `/vibekit continue`.
+You can also paste the address of an empty GitHub repository instead of a repo name.
 
-Building a whole app takes hours and uses a lot of your agent's quota. The old Git history is saved next to your folder, and nothing is ever pushed to vibekit.
+The time decides how much gets built:
 
-### Step by step
+| Time | What you get |
+|---|---|
+| Up to 3 hours | An MVP: one user journey that works from start to end and looks finished |
+| Less than 8 hours | An MVP with one feature people remember |
+| 8 hours to 3 days | The main journey, the memorable feature and the most useful extras |
+| Up to 2 weeks | All must-have features, without the parts of vibekit you do not need |
+| Longer | A complete first version, ready for real users |
+
+Even a one-hour build is split into small prompts, so there is always something working to show.
+
+### 3. Let it work
+
+You don't have to do anything else. In the same folder and without more questions, your agent:
+
+1. renames the folder from `vibekit` to your repo name, and then the whole project to your app,
+2. replaces the vibekit remote with your own private GitHub repository, if you are signed in,
+3. writes the plan, the documents and many small build prompts,
+4. executes all prompts, one after the other, and looks at each part working,
+5. runs all tests and quality checks before it delivers.
+
+It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, open your app's folder, start your agent and type one line, with the number of prompts it told you:
+
+```text
+Execute prompt 1 - 20
+```
+
+It skips what is done.
+
+A link called `vibekit` stays next to your app's folder, because your agent was started there. When your agent is closed, you can delete the link with `rm vibekit`. You need to do that before you clone vibekit again in the same place.
+
+### 4. Show it and change it
+
+At the end you have an app with demo data, a three-minute demo script in `docs/DEMO.md`, and a list of what is still open, such as API keys that only you can add.
+
+To change something, open your agent in the same folder and say it in your own words:
+
+| You say | What happens |
+|---|---|
+| Start my app | It starts the app and shows you the address |
+| Make the buttons green | It changes them and tells you where to look |
+| Add a page where my friends can leave comments | It builds and tests the page |
+| It is broken | It finds the problem and fixes it |
+| Undo that | It brings back the version from before |
+
+> [!TIP]
+> Many hackathons have rules about templates and AI tools. Read them before you start, and name vibekit and your agent in your submission if they ask for it.
+
+Good to know: building an app uses a lot of your agent's quota. Your app gets its own Git history with you as the only author, the template's history is saved in a file next to your folder, and nothing is ever pushed to vibekit.
+
+<details>
+<summary><strong>Use the skill in every folder</strong> (optional)</summary>
+
+With [Node.js](https://nodejs.org), you can install the skill once and use it without cloning first. In an empty folder, it downloads vibekit itself.
+
+```bash
+npx skills add prayangshuuu/vibekit -g
+```
+
+An installed skill is used instead of the one in your clone, so keep it up to date with `npx skills update vibekit -g`.
+
+</details>
+
+### Step by step, without the skill
 
 Do the same yourself if you want to decide after each step. Clone the repo, open your agent in it, then send these messages in order.
+
+```bash
+git clone https://github.com/prayangshuuu/vibekit.git my-app && cd my-app
+```
 
 <details>
 <summary><strong>1. Run the project</strong></summary>
@@ -140,10 +223,11 @@ Read AGENTS.md. Run this project, fix all configuration problems and tell me how
 ```text
 Help me plan an app: {your idea}
 My app name: {your app name}
+Time until it must be ready: {for example 24 hours}
 
 I will use this Laravel + PostgreSQL boilerplate. It has full auth (email, OTP, 2FA, passkeys, OAuth), profile management (data export, account deletion, sessions, API tokens, HMAC webhooks), user and admin roles with dashboards and impersonation, support tickets, FAQ, notifications, referrals, encrypted runtime settings, branding, feature flags, audit logs, a REST API with OpenAPI, and Gemini AI with pgvector RAG and guardrails.
 
-List all features my app requires and which existing ones are not necessary. There will be a Flutter app, so the REST API must be ready for it, including sign-in.
+List all features my app requires and which existing ones are not necessary. Choose only what can be finished in that time. Make the other decisions yourself and list them in the plan.
 
 Write the plan to docs/PLAN.md. Do not change any code yet.
 ```
@@ -163,12 +247,12 @@ You are a senior software engineer. Check docs/PLAN.md. Are we missing any must-
 <summary><strong>4. Make it yours</strong></summary>
 
 ```text
-Follow step 5 of phase 1, then phases 4 and 5 of .agents/skills/vibekit/SKILL.md for the app in docs/PLAN.md:
+For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/SKILL.md, then "The first prompts" in .agents/skills/vibekit/references/prompts.md:
 
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
 - Delete the previous commits and commit everything again under my name with the current time.
-- Remove the features that the plan does not need.
+- Hide or remove the features that the plan does not need.
 ```
 
 </details>
@@ -177,15 +261,16 @@ Follow step 5 of phase 1, then phases 4 and 5 of .agents/skills/vibekit/SKILL.md
 <summary><strong>5. Write the build prompts</strong></summary>
 
 ```text
-Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. Build nothing yet, only write complete, production-ready documents:
+Write perfect prompts for a coding agent to build the app in docs/PLAN.md. Follow .agents/skills/vibekit/references/prompts.md. The first prompts described there are already done, so leave them out. Build nothing yet, only write complete, production-ready documents:
 
 1. The PRD, architecture decision records, API spec and schema spec in docs/.
-2. docs/prompts/MASTER_PROMPT.md and the work in chunks: docs/prompts/prompt_1.md, prompt_2.md and so on. After each one, a summary goes into docs/prompt_reports/prompt_report_1.md and so on. Git must ignore both folders and every other file that belongs to coding agents.
+2. docs/prompts/MASTER_PROMPT.md, docs/prompts/PROGRESS.md and the work in chunks: docs/prompts/prompt_1.md, prompt_2.md and so on. After each one, a summary goes into docs/prompt_reports/prompt_report_1.md and so on. Git must ignore both folders and every other file that belongs to coding agents.
 3. A short README with a summary and instructions that links to the larger documents.
 
 Rules for the prompts:
 - Commit after each finished task, even a small one, in Conventional Commits style (feat: ..., fix: ...). I am the only author. Never add yourself as co-author.
-- Run ./bin/ci before every push. GitHub Actions must be 100% green before the next task starts.
+- Split the work into many small prompts, even if there is only one hour.
+- With less than 8 hours, build an MVP and run ./bin/ci, the browser tests and GitHub Actions in the last prompt. With more time, also run ./bin/ci before every push.
 - Update the documentation after each prompt.
 - Never start prompt 2 before prompt 1 is finished.
 ```
@@ -196,10 +281,10 @@ Rules for the prompts:
 <summary><strong>6. Build it</strong></summary>
 
 ```text
-Read docs/prompts/MASTER_PROMPT.md and carry out docs/prompts/prompt_1.md.
+Execute prompt 1 - 20
 ```
 
-Then `prompt_2.md`, and so on until the last one. A new session for each prompt gives the best results.
+Use the number of your last prompt. If it is interrupted, send the same line again.
 
 </details>
 
@@ -250,7 +335,7 @@ cd vibekit
 ./bin/setup
 ```
 
-`./bin/setup` creates `.env` (with a generated `APP_KEY`), boots `db`, `redis`, `mailpit`, `web`, `worker`, and `scheduler`, installs Composer and NPM dependencies, builds assets, runs migrations and idempotent seeders, and verifies `pgvector` and Redis.
+`./bin/setup` creates `.env` (with a generated `APP_KEY`), picks free ports if the usual ones are taken, boots `db`, `redis`, `mailpit`, `web`, `worker`, and `scheduler`, installs Composer and NPM dependencies, builds assets, runs migrations and idempotent seeders, and verifies `pgvector` and Redis.
 
 **Without Docker** (PHP 8.4, Composer, Node >= 22, PostgreSQL 17, Redis):
 
@@ -262,6 +347,8 @@ composer run dev       # app server, queue listener, pail logs, and Vite
 ```
 
 ### Local URLs
+
+`./bin/setup` prints the addresses. These are the usual ones:
 
 | Service | URL | Notes |
 |---|---|---|
