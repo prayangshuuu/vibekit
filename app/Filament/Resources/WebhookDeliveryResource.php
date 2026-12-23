@@ -5,6 +5,8 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\WebhookDeliveryResource\Pages\ListWebhookDeliveries;
 use App\Models\WebhookDelivery;
 use BackedEnum;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -21,9 +23,16 @@ class WebhookDeliveryResource extends Resource
 
     protected static ?int $navigationSort = 5;
 
-    public static function form(Schema $schema): Schema
+    public static function infolist(Schema $schema): Schema
     {
-        return $schema;
+        return $schema->components([
+            TextEntry::make('id'),
+            TextEntry::make('event'),
+            TextEntry::make('status')->badge(),
+            TextEntry::make('attempt_count'),
+            TextEntry::make('next_attempt_at')->dateTime(),
+            TextEntry::make('created_at')->dateTime(),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -31,11 +40,16 @@ class WebhookDeliveryResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('id')->sortable(),
-                TextColumn::make('event')->searchable()->sortable(),
-                TextColumn::make('status')->badge()->sortable(),
+                TextColumn::make('event')->searchable()->sortable()->wrap(),
+                TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
+                    'succeeded' => 'success',
+                    'pending', 'delivering' => 'warning',
+                    'failed' => 'danger',
+                    default => 'gray',
+                })->sortable(),
                 TextColumn::make('attempt_count')->sortable(),
-                TextColumn::make('next_attempt_at')->dateTime()->sortable(),
-                TextColumn::make('created_at')->dateTime()->sortable(),
+                TextColumn::make('next_attempt_at')->dateTime()->sortable()->toggleable(),
+                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->options([
@@ -45,6 +59,9 @@ class WebhookDeliveryResource extends Resource
                     'failed' => 'Failed',
                     'cancelled' => 'Cancelled',
                 ]),
+            ])
+            ->recordActions([
+                ViewAction::make(),
             ])
             ->defaultSort('id', 'desc');
     }

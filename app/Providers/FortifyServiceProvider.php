@@ -7,9 +7,11 @@ use App\Actions\Fortify\RedirectIfTotpEnrolled;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Responses\ParityPasswordResetLinkResponse;
 use App\Models\User;
 use App\Services\LoginLockoutService;
+use App\Services\OAuthService;
 use App\Services\SessionMetadataService;
 use App\Services\SignInEventService;
 use App\Services\TurnstileService;
@@ -61,9 +63,13 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn () => Inertia::render('auth/login', [
             'canResetPassword' => true,
             'status' => session('status'),
+            'demoLoginEnabled' => DemoLoginController::isEnabled(),
+            'oauthProviders' => app(OAuthService::class)->enabledProviders(),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register'));
+        Fortify::registerView(fn () => Inertia::render('auth/register', [
+            'oauthProviders' => app(OAuthService::class)->enabledProviders(),
+        ]));
 
         Fortify::requestPasswordResetLinkView(fn () => Inertia::render('auth/forgot-password', [
             'status' => session('status'),

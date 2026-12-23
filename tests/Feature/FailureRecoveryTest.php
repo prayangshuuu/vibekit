@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\GeminiClientInterface;
 use App\Contracts\MalwareScanner;
 use App\Enums\UserRole;
 use App\Jobs\DeliverWebhookJob;
+use App\Models\AiConversationMessage;
+use App\Models\AiRun;
 use App\Models\AiTokenBudget;
 use App\Models\Upload;
 use App\Models\User;
@@ -17,7 +20,10 @@ use App\Services\RuntimeSettingsService;
 use App\Services\UploadService;
 use App\Services\WebhookService;
 use App\Support\Net\HostResolver;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -60,6 +66,66 @@ class FailureRecoveryTest extends TestCase
         $this->assertSame('failed', $run->fresh()->status);
         $this->assertSame('deadline_exceeded', $run->fresh()->error_code);
         $this->assertSame(0, $reserved());
+    }
+
+    public function test_finished_ai_run_stays_successful_when_saving_history_fails(): void
+    {
+        [$user, $aiRuns] = $this->aiReady();
+        AiConversationMessage::creating(fn () => throw new RuntimeException('History storage is down'));
+
+        $run = $aiRuns->submit($user, 'support.triage', 'hello', 'conv-1')->refresh();
+
+        $this->assertSame('succeeded', $run->status);
+        $this->assertSame(['a' => 'ok'], $run->result);
+        $budget = AiTokenBudget::query()->where('scope', 'user:'.$user->id)->firstOrFail();
+        $this->assertSame(0, (int) $budget->tokens_reserved);
+        $this->assertSame(15, (int) $budget->tokens_used, 'Tokens must be charged once.');
+    }
+
+    public function test_simultaneous_ai_requests_with_one_idempotency_key_share_a_run(): void
+    {
+        [$user, $aiRuns] = $this->aiReady();
+        $rival = null;
+
+        // Another request saves the same key after this one has checked for it.
+        AiRun::creating(function (AiRun $run) use (&$rival): void {
+            if ($rival === null) {
+                $rival = [...$run->getAttributes(), 'input_text' => 'rival', 'created_at' => now(), 'updated_at' => now()];
+                DB::table('ai_runs')->insert($rival);
+            }
+        });
+        // That request committed on its own connection, so this one's rollback does not undo it.
+        Event::listen(TransactionRolledBack::class, function () use (&$rival): void {
+            DB::table('ai_runs')->insertOrIgnore($rival);
+        });
+
+        $run = $aiRuns->submit($user, 'support.triage', 'hello', null, 'key-1');
+
+        $this->assertSame('rival', $run->input_text);
+        $this->assertSame(1, AiRun::query()->count());
+        $this->assertSame(0, (int) AiTokenBudget::query()->where('scope', 'user:'.$user->id)->sum('tokens_reserved'));
+    }
+
+    /**
+     * @return array{User, AiRunService}
+     */
+    private function aiReady(): array
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin->value]);
+        $settings = app(RuntimeSettingsService::class);
+        $settings->set('gemini_api_key', 'test-key', $admin, 'Test', sudoConfirmed: true);
+        $settings->set('flag_ai_enabled', true, $admin, 'Test', sudoConfirmed: true);
+        $prompts = app(AiPromptService::class);
+        $prompts->publish($prompts->createDraft(
+            prompt: $prompts->upsertPrompt('support.triage', 'Triage'),
+            systemPrompt: 'Classify.',
+            responseSchema: ['type' => 'object', 'properties' => ['a' => ['type' => 'string']], 'required' => ['a']],
+        ), $admin);
+        $this->mock(GeminiClientInterface::class)
+            ->shouldReceive('generateStructured')
+            ->andReturn(['raw_text' => '{"a":"ok"}', 'input_tokens' => 10, 'output_tokens' => 5]);
+
+        return [User::factory()->create(), app(AiRunService::class)];
     }
 
     public function test_abandoned_and_lost_webhook_deliveries_are_recovered(): void

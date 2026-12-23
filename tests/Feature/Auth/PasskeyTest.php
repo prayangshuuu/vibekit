@@ -51,6 +51,12 @@ class PasskeyTest extends TestCase
         $this->assertNotNull($passkey);
         $this->assertNotNull($user->fresh()->webauthn_user_handle);
 
+        // The browser is told about existing passkeys, so a device cannot be registered twice
+        $this->actingAs($user)
+            ->withSession(['sudo_at' => now()->toIso8601String()])
+            ->postJson('/security/passkeys/options')
+            ->assertJsonPath('data.options.excludeCredentials.0.id', $passkey->credential_id);
+
         // Replay of registration challenge fails
         $this->actingAs($user)
             ->withSession(['sudo_at' => now()->toIso8601String()])

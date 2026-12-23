@@ -4,7 +4,13 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\SupportTicketResource\Pages\ListSupportTickets;
 use App\Models\SupportTicket;
+use App\Models\User;
+use App\Services\TicketService;
 use BackedEnum;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -23,7 +29,38 @@ class SupportTicketResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema;
+        return $schema->components([
+            Select::make('status')
+                ->options([
+                    'open' => 'Open',
+                    'in_progress' => 'In Progress',
+                    'waiting_on_user' => 'Waiting on User',
+                    'resolved' => 'Resolved',
+                    'closed' => 'Closed',
+                ])
+                ->required(),
+            Select::make('priority')
+                ->options([
+                    'low' => 'Low',
+                    'normal' => 'Normal',
+                    'high' => 'High',
+                    'urgent' => 'Urgent',
+                ])
+                ->required(),
+        ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextEntry::make('id'),
+            TextEntry::make('subject'),
+            TextEntry::make('user.email')->label('Requester'),
+            TextEntry::make('status')->badge(),
+            TextEntry::make('priority')->badge(),
+            TextEntry::make('last_reply_at')->dateTime(),
+            TextEntry::make('created_at')->dateTime(),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -31,12 +68,23 @@ class SupportTicketResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('id')->sortable(),
-                TextColumn::make('subject')->searchable()->limit(50),
-                TextColumn::make('user.email')->label('Requester')->searchable(),
-                TextColumn::make('status')->badge()->sortable(),
-                TextColumn::make('priority')->badge()->sortable(),
-                TextColumn::make('last_reply_at')->dateTime()->sortable(),
-                TextColumn::make('created_at')->dateTime()->sortable(),
+                TextColumn::make('subject')->searchable()->limit(50)->wrap(),
+                TextColumn::make('user.email')->label('Requester')->searchable()->wrap(),
+                TextColumn::make('status')->badge()->color(fn (string $state): string => match ($state) {
+                    'open' => 'info',
+                    'in_progress', 'waiting_on_user' => 'warning',
+                    'resolved' => 'success',
+                    'closed' => 'gray',
+                    default => 'gray',
+                })->sortable(),
+                TextColumn::make('priority')->badge()->color(fn (string $state): string => match ($state) {
+                    'urgent', 'high' => 'danger',
+                    'normal' => 'info',
+                    'low' => 'gray',
+                    default => 'gray',
+                })->sortable(),
+                TextColumn::make('last_reply_at')->dateTime()->sortable()->toggleable(),
+                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->options([
@@ -52,6 +100,15 @@ class SupportTicketResource extends Resource
                     'high' => 'High',
                     'urgent' => 'Urgent',
                 ]),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                EditAction::make()->using(function (SupportTicket $record, array $data): SupportTicket {
+                    /** @var User $admin */
+                    $admin = auth()->user();
+
+                    return app(TicketService::class)->adminUpdate($admin, $record, (string) $data['status'], (string) $data['priority'], null);
+                }),
             ])
             ->defaultSort('id', 'desc');
     }
@@ -70,7 +127,7 @@ class SupportTicketResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return false;
+        return true;
     }
 
     public static function canDelete(Model $record): bool

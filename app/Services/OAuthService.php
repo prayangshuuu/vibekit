@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\OauthIdentity;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,9 +37,47 @@ class OAuthService
             throw new NotFoundHttpException;
         }
 
-        if (! $this->settings->flag('flag_oauth_enabled') || ! $this->settings->flag("oauth_{$provider}_enabled")) {
+        if (! $this->isEnabled($provider)) {
             throw new ApiException(403, 'feature_disabled', 'This OAuth provider is currently disabled.');
         }
+    }
+
+    public function isEnabled(string $provider): bool
+    {
+        return $this->settings->flag('flag_oauth_enabled') && $this->settings->flag("oauth_{$provider}_enabled");
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function enabledProviders(): array
+    {
+        return array_values(array_filter(self::PROVIDERS, $this->isEnabled(...)));
+    }
+
+    /**
+     * Providers to show in security settings. A linked one stays listed while disabled, so it can be unlinked.
+     *
+     * @return list<array{key: string, enabled: bool, linked: bool}>
+     */
+    public function connectionsFor(User $user): array
+    {
+        $linked = $user->oauthIdentities()->pluck('provider_key')->all();
+        $connections = [];
+
+        foreach (self::PROVIDERS as $provider) {
+            $connection = [
+                'key' => $provider,
+                'enabled' => $this->isEnabled($provider),
+                'linked' => in_array($provider, $linked, true),
+            ];
+
+            if ($connection['enabled'] || $connection['linked']) {
+                $connections[] = $connection;
+            }
+        }
+
+        return $connections;
     }
 
     public function redirect(Request $request, string $provider, string $intent = 'login'): RedirectResponse
@@ -67,8 +106,15 @@ class OAuthService
         $intent = (string) $request->session()->pull('oauth.intent', 'login');
         $linkUserId = $request->session()->pull('oauth.link_user_id');
 
+        // Signed-in users cannot open /login, so an error sent there would never be seen.
+        $errorPage = $request->user() instanceof User ? '/security/mfa' : '/login';
+
         if ($expectedProvider !== $provider) {
-            return redirect('/login')->withErrors(['oauth' => 'Invalid OAuth state.']);
+            return redirect($errorPage)->withErrors(['oauth' => 'Invalid OAuth state.']);
+        }
+
+        if ($request->query('error') !== null) {
+            return redirect($errorPage)->withErrors(['oauth' => ucfirst($provider).' sign-in was cancelled.']);
         }
 
         try {
@@ -77,13 +123,17 @@ class OAuthService
             /** @var SocialiteUser $providerUser */
             $providerUser = $driver->enablePKCE()->user();
         } catch (InvalidStateException) {
-            return redirect('/login')->withErrors(['oauth' => 'Invalid or expired OAuth state.']);
+            return redirect($errorPage)->withErrors(['oauth' => 'Invalid or expired OAuth state.']);
+        } catch (GuzzleException $e) {
+            report($e);
+
+            return redirect($errorPage)->withErrors(['oauth' => 'Could not reach '.ucfirst($provider).'. Please try again.']);
         }
 
         $subject = (string) $providerUser->getId();
         $email = $providerUser->getEmail();
         if ($subject === '' || ! is_string($email) || trim($email) === '' || ! $this->isEmailVerified($provider, $providerUser)) {
-            return redirect('/login')->withErrors(['oauth' => 'A verified email address from the provider is required.']);
+            return redirect($errorPage)->withErrors(['oauth' => 'A verified email address from the provider is required.']);
         }
 
         $normalizedEmail = User::normalizeEmail($email);
@@ -192,7 +242,8 @@ class OAuthService
     {
         $user = $request->user();
         if (! $user instanceof User || (int) $linkUserId !== $user->id || ! $this->sudo->isActive($request)) {
-            return redirect('/login')->withErrors(['oauth' => 'Sudo confirmation is required to link an OAuth provider.']);
+            return redirect($user instanceof User ? '/security/mfa' : '/login')
+                ->withErrors(['oauth' => 'Confirm your identity again, then link the provider.']);
         }
 
         $conflict = OauthIdentity::query()

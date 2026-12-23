@@ -7,6 +7,8 @@ use App\Jobs\ScanUploadJob;
 use App\Models\Upload;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -16,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 class UploadService
 {
     private const MAX_IMAGE_DIMENSION = 4096;
+
+    public function __construct(private readonly RuntimeSettingsService $settings) {}
 
     /**
      * @var array<string, array{max_bytes: int, mimes: list<string>, admin_only: bool}>
@@ -170,23 +174,48 @@ class UploadService
         );
     }
 
+    /**
+     * Delete expired uploads that nothing uses: never scanned, quarantined, or ready but never attached.
+     */
     public function cleanupExpired(): int
     {
-        $expired = Upload::query()
-            ->where('status', 'pending')
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<', now())
-            ->get();
-
         $count = 0;
-        foreach ($expired as $upload) {
-            $upload->forceFill(['status' => 'deleting'])->save();
+
+        foreach ($this->expiredUnused()->pluck('id') as $id) {
+            // Check again while claiming, in case the upload was attached since the list was read.
+            if ($this->expiredUnused()->whereKey($id)->update(['status' => 'deleting']) === 0) {
+                continue;
+            }
+
+            $upload = Upload::query()->findOrFail($id);
             Storage::disk($upload->disk)->delete($upload->object_key);
             $upload->delete();
             $count++;
         }
 
         return $count;
+    }
+
+    /**
+     * "deleting" is included so that a cleanup which was interrupted is finished by the next one.
+     *
+     * @return Builder<Upload>
+     */
+    private function expiredUnused(): Builder
+    {
+        $branding = array_filter(array_map(
+            fn (string $key): mixed => $this->settings->get($key),
+            ['branding_light_upload_id', 'branding_dark_upload_id', 'branding_favicon_upload_id'],
+        ));
+
+        // Plain table queries, so that files of soft-deleted users stay until the account is purged.
+        return Upload::query()
+            ->whereIn('status', ['pending', 'quarantined', 'ready', 'deleting'])
+            ->where('expires_at', '<', now())
+            ->whereNotIn('id', $branding)
+            ->whereNotExists(fn (QueryBuilder $q) => $q->from('users')->whereColumn('users.avatar_upload_id', 'uploads.id'))
+            ->whereNotExists(fn (QueryBuilder $q) => $q->from('support_message_uploads')->whereColumn('support_message_uploads.upload_id', 'uploads.id'))
+            ->whereNotExists(fn (QueryBuilder $q) => $q->from('kb_document_revisions')->whereColumn('kb_document_revisions.upload_id', 'uploads.id'));
     }
 
     private function detectMime(string $bytes): string

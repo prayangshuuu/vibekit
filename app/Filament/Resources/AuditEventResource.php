@@ -5,6 +5,8 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\AuditEventResource\Pages\ListAuditEvents;
 use App\Models\AuditEvent;
 use BackedEnum;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -26,17 +28,36 @@ class AuditEventResource extends Resource
         return $schema;
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextEntry::make('id'),
+            TextEntry::make('action'),
+            TextEntry::make('outcome')->badge(),
+            TextEntry::make('actor_ref')->label('Actor'),
+            TextEntry::make('subject_type'),
+            TextEntry::make('subject_id'),
+            TextEntry::make('reason'),
+            TextEntry::make('occurred_at')->dateTime(),
+        ]);
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
                 TextColumn::make('id')->sortable(),
-                TextColumn::make('action')->searchable()->sortable(),
-                TextColumn::make('outcome')->badge()->sortable(),
-                TextColumn::make('actor_ref')->label('Actor')->searchable(),
-                TextColumn::make('subject_type')->sortable(),
-                TextColumn::make('subject_id')->searchable(),
-                TextColumn::make('reason')->limit(40),
+                TextColumn::make('action')->searchable()->sortable()->wrap(),
+                TextColumn::make('outcome')->badge()->color(fn (string $state): string => match ($state) {
+                    'success' => 'success',
+                    'denied' => 'warning',
+                    'failure' => 'danger',
+                    default => 'gray',
+                })->sortable(),
+                TextColumn::make('actor_ref')->label('Actor')->searchable()->wrap(),
+                TextColumn::make('subject_type')->sortable()->toggleable(),
+                TextColumn::make('subject_id')->searchable()->toggleable(),
+                TextColumn::make('reason')->limit(40)->wrap()->toggleable(),
                 TextColumn::make('occurred_at')->dateTime()->sortable(),
             ])
             ->filters([
@@ -45,6 +66,9 @@ class AuditEventResource extends Resource
                     'denied' => 'Denied',
                     'failure' => 'Failure',
                 ]),
+            ])
+            ->recordActions([
+                ViewAction::make(),
             ])
             ->defaultSort('id', 'desc');
     }

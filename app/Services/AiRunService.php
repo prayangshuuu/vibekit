@@ -12,6 +12,7 @@ use App\Models\AiTokenBudget;
 use App\Models\KbDocument;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,17 +50,39 @@ class AiRunService
 
         $normalizedInput = $this->normalizeAndValidateInput($inputText);
 
-        if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
-            $existing = AiRun::query()
-                ->where('user_id', $user->id)
-                ->where('idempotency_key', trim($idempotencyKey))
-                ->first();
-
-            if ($existing !== null) {
-                return $existing;
-            }
+        $idempotencyKey = trim((string) $idempotencyKey);
+        if ($idempotencyKey === '') {
+            return $this->createRun($user, $promptKey, $normalizedInput, $conversationId, null);
         }
 
+        $existing = $this->findByIdempotencyKey($user, $idempotencyKey);
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return $this->createRun($user, $promptKey, $normalizedInput, $conversationId, $idempotencyKey);
+        } catch (UniqueConstraintViolationException $e) {
+            // An identical request got there first. Its run is the answer to this one too.
+            return $this->findByIdempotencyKey($user, $idempotencyKey) ?? throw $e;
+        }
+    }
+
+    private function findByIdempotencyKey(User $user, string $idempotencyKey): ?AiRun
+    {
+        return AiRun::query()
+            ->where('user_id', $user->id)
+            ->where('idempotency_key', $idempotencyKey)
+            ->first();
+    }
+
+    private function createRun(
+        User $user,
+        string $promptKey,
+        string $normalizedInput,
+        ?string $conversationId,
+        ?string $idempotencyKey,
+    ): AiRun {
         $version = $this->prompts->latestPublished($promptKey);
         if (! $version instanceof AiPromptVersion) {
             throw ValidationException::withMessages(['prompt_key' => ['Prompt key is not published or enabled.']]);
@@ -81,7 +104,7 @@ class AiRunService
                 'prompt_id' => $version->prompt_id,
                 'prompt_version_id' => $version->id,
                 'conversation_id' => $conversationId,
-                'idempotency_key' => $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null,
+                'idempotency_key' => $idempotencyKey,
                 'input_text' => $normalizedInput,
                 'status' => 'succeeded',
                 'result' => $cached->result,
@@ -104,7 +127,7 @@ class AiRunService
                 'prompt_id' => $version->prompt_id,
                 'prompt_version_id' => $version->id,
                 'conversation_id' => $conversationId,
-                'idempotency_key' => $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null,
+                'idempotency_key' => $idempotencyKey,
                 'input_text' => $normalizedInput,
                 'status' => 'queued',
                 'result' => null,
@@ -230,30 +253,38 @@ class AiRunService
 
             $latencyMs = (int) round((hrtime(true) - $start) / 1_000_000);
 
+            $usage = [
+                'input_tokens' => $totalInputTokens,
+                'output_tokens' => $totalOutputTokens,
+                'latency_ms' => $latencyMs,
+            ];
+
             if ($decoded === null) {
-                $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
-                $run->forceFill([
-                    'status' => 'failed',
-                    'error_code' => 'invalid_model_output',
-                    'result' => null,
-                    'input_tokens' => $totalInputTokens,
-                    'output_tokens' => $totalOutputTokens,
-                    'latency_ms' => $latencyMs,
-                ])->save();
+                $this->finish($run, $user, ['status' => 'failed', 'error_code' => 'invalid_model_output', 'result' => null, ...$usage]);
 
                 return $run->refresh();
             }
 
-            $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
-            $run->forceFill([
-                'status' => 'succeeded',
-                'result' => $decoded,
-                'error_code' => null,
+            if (! $this->finish($run, $user, ['status' => 'succeeded', 'error_code' => null, 'result' => $decoded, ...$usage])) {
+                return $run->refresh();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+
+            $this->finish($run, $user, [
+                'status' => 'failed',
+                'error_code' => 'provider_error',
+                'result' => null,
                 'input_tokens' => $totalInputTokens,
                 'output_tokens' => $totalOutputTokens,
-                'latency_ms' => $latencyMs,
-            ])->save();
+                'latency_ms' => (int) round((hrtime(true) - $start) / 1_000_000),
+            ]);
 
+            return $run->refresh();
+        }
+
+        // The result is saved. A failure from here on costs a cache entry or history, never the run.
+        try {
             // Store private cache (10-minute TTL)
             $corpusEpoch = $this->corpusEpoch($user);
             $cacheKey = $this->computeCacheKey($user, $version, $run->input_text, $history, $corpusEpoch);
@@ -285,24 +316,36 @@ class AiRunService
                     'content_ciphertext' => Crypt::encryptString((string) json_encode($decoded)),
                 ]);
             }
-
-            return $run->refresh();
         } catch (\Throwable $e) {
             report($e);
-            $latencyMs = (int) round((hrtime(true) - $start) / 1_000_000);
-            $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
-
-            $run->forceFill([
-                'status' => 'failed',
-                'error_code' => 'provider_error',
-                'result' => null,
-                'input_tokens' => $totalInputTokens,
-                'output_tokens' => $totalOutputTokens,
-                'latency_ms' => $latencyMs,
-            ])->save();
-
-            return $run->refresh();
         }
+
+        return $run->refresh();
+    }
+
+    /**
+     * Save the outcome and settle its tokens together, once. Returns false if the run was already finished.
+     *
+     * @param  array{status: string, error_code: string|null, result: array<string, mixed>|null, input_tokens: int, output_tokens: int, latency_ms: int}  $outcome
+     */
+    private function finish(AiRun $run, User $user, array $outcome): bool
+    {
+        return DB::transaction(function () use ($run, $user, $outcome): bool {
+            $current = AiRun::query()->whereKey($run->id)->lockForUpdate()->first();
+            if ($current === null || $current->status !== 'running') {
+                return false;
+            }
+
+            $this->reconcileBudget(
+                $user,
+                $current->reserved_tokens,
+                $outcome['input_tokens'] + $outcome['output_tokens'],
+                $current->created_at?->toDateString(),
+            );
+            $current->forceFill($outcome)->save();
+
+            return true;
+        });
     }
 
     /**

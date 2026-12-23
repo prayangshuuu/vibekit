@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\OAuthService;
 use App\Services\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Inertia\Response;
 
 class TotpController extends Controller
 {
-    public function show(Request $request): Response
+    public function show(Request $request, OAuthService $oauth): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -20,6 +21,7 @@ class TotpController extends Controller
         return Inertia::render('security/mfa', [
             'totpEnabled' => $user->hasEnrolledTotp(),
             'enrollment' => $request->session()->get('totp_enrollment'),
+            'connections' => $oauth->connectionsFor($user),
             'recoveryCodes' => $request->session()->get('totp_recovery_codes'),
         ]);
     }

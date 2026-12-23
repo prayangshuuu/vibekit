@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\EmailOtpController;
 use App\Http\Controllers\Auth\OAuthController;
 use App\Http\Controllers\Auth\PasskeyController;
@@ -27,6 +28,10 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware('guest')->group(function (): void {
+    Route::post('/login/demo', [DemoLoginController::class, 'store'])
+        ->middleware('throttle:auth-factor')
+        ->name('login.demo');
+
     Route::get('/login/otp', [EmailOtpController::class, 'show'])->name('login.otp');
     Route::post('/login/otp', [EmailOtpController::class, 'issue'])
         ->middleware('throttle:auth-factor')
@@ -70,6 +75,10 @@ Route::get('/legal/{slug}', [WebLegalController::class, 'show'])->where('slug', 
 Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');
     Route::post('/sudo', [SudoController::class, 'store'])->middleware('throttle:auth-factor');
+    Route::get('/sudo/methods', [SudoController::class, 'methods'])->name('sudo.methods');
+    Route::post('/sudo/password-link', [SudoController::class, 'sendPasswordLink'])
+        ->middleware('throttle:auth-factor')
+        ->name('sudo.password-link');
     Route::post('/sudo/passkey/options', [PasskeyController::class, 'authenticationOptions'])
         ->middleware('throttle:auth-factor')
         ->name('sudo.passkey.options');
@@ -78,6 +87,13 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
         ->name('sudo.passkey.verify');
 
     Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
+
+    // Page shells only: every change goes through the v1 API and its sudo and verification rules.
+    Route::middleware(EnsureLegalAccepted::class)->group(function (): void {
+        Route::get('/account/profile', fn () => Inertia::render('settings/profile'))->name('account.profile');
+        Route::get('/account/appearance', fn () => Inertia::render('settings/appearance'))->name('account.appearance');
+        Route::get('/security/password', fn () => Inertia::render('settings/password'))->name('security.password');
+    });
 
     Route::middleware(RequireSudo::class)->group(function (): void {
         Route::post('/admin/users/{user}/impersonate', [ImpersonationController::class, 'start'])

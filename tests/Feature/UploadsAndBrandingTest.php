@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Jobs\CleanupExpiredUploadsJob;
+use App\Models\KbDocument;
+use App\Models\KbDocumentRevision;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\RuntimeSettingsService;
+use App\Services\TicketService;
 use App\Services\UploadService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -195,45 +197,70 @@ class UploadsAndBrandingTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
-    public function test_cleanup_expired_uploads_job_deletes_only_expired_pending_uploads(): void
+    public function test_cleanup_deletes_expired_uploads_that_nothing_uses(): void
     {
         Storage::fake('local');
-
         $user = User::factory()->create();
-        Storage::disk('local')->put('uploads/expired.png', 'expired');
-        Storage::disk('local')->put('uploads/ready.png', 'ready');
+        $admin = User::factory()->create(['role' => UserRole::Admin->value]);
 
-        $expired = Upload::query()->create([
-            'owner_id' => $user->id,
-            'purpose' => 'avatar',
-            'disk' => 'local',
-            'object_key' => 'uploads/expired.png',
-            'file_name' => 'expired.png',
-            'detected_mime' => 'image/png',
-            'byte_size' => 7,
-            'sha256' => hash('sha256', 'expired'),
+        $upload = function (string $name, string $status = 'ready', string $purpose = 'ticket', int $expiresIn = -1) use ($user): Upload {
+            Storage::disk('local')->put("uploads/{$name}", $name);
+
+            return Upload::query()->create([
+                'owner_id' => $user->id,
+                'purpose' => $purpose,
+                'disk' => 'local',
+                'object_key' => "uploads/{$name}",
+                'file_name' => $name,
+                'detected_mime' => 'image/png',
+                'byte_size' => strlen($name),
+                'sha256' => hash('sha256', $name),
+                'status' => $status,
+                'expires_at' => now()->addMinutes($expiresIn),
+            ]);
+        };
+
+        $removed = [
+            $upload('pending', 'pending'),
+            $upload('quarantined', 'quarantined'),
+            $upload('interrupted', 'deleting'),
+            $upload('never-attached'),
+        ];
+
+        $kept = [
+            $upload('recent', expiresIn: 60),
+            $avatar = $upload('avatar', purpose: 'avatar'),
+            $attachment = $upload('attachment'),
+            $logo = $upload('logo', purpose: 'branding_light'),
+            $document = $upload('document'),
+        ];
+
+        $user->forceFill(['avatar_upload_id' => $avatar->id])->save();
+        app(TicketService::class)->create($user, 'Subject', 'Body', 'normal', [$attachment->id]);
+        app(RuntimeSettingsService::class)->set('branding_light_upload_id', $logo->id, $admin, 'Test', sudoConfirmed: true);
+        $kb = KbDocument::query()->create(['title' => 'Doc', 'visibility' => 'global', 'owner_id' => $admin->id]);
+        KbDocumentRevision::query()->create([
+            'document_id' => $kb->id,
+            'revision_number' => 1,
+            'upload_id' => $document->id,
+            'content_hash' => 'x',
+            'embedding_profile' => 'x',
             'status' => 'pending',
-            'expires_at' => now()->subMinute(),
         ]);
 
-        $ready = Upload::query()->create([
-            'owner_id' => $user->id,
-            'purpose' => 'avatar',
-            'disk' => 'local',
-            'object_key' => 'uploads/ready.png',
-            'file_name' => 'ready.png',
-            'detected_mime' => 'image/png',
-            'byte_size' => 5,
-            'sha256' => hash('sha256', 'ready'),
-            'status' => 'ready',
-            'expires_at' => now()->subMinute(),
-        ]);
+        // An account waiting to be purged keeps its files.
+        $user->delete();
 
-        (new CleanupExpiredUploadsJob)->handle(app(UploadService::class));
+        $this->assertSame(count($removed), app(UploadService::class)->cleanupExpired());
+        $this->assertSame(0, app(UploadService::class)->cleanupExpired());
 
-        $this->assertDatabaseMissing('uploads', ['id' => $expired->id]);
-        $this->assertDatabaseHas('uploads', ['id' => $ready->id]);
-        Storage::disk('local')->assertMissing('uploads/expired.png');
-        Storage::disk('local')->assertExists('uploads/ready.png');
+        foreach ($removed as $gone) {
+            $this->assertModelMissing($gone);
+            Storage::disk('local')->assertMissing($gone->object_key);
+        }
+        foreach ($kept as $present) {
+            $this->assertModelExists($present);
+            Storage::disk('local')->assertExists($present->object_key);
+        }
     }
 }

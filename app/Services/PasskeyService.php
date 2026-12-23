@@ -26,6 +26,7 @@ use Webauthn\CredentialRecord;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
+use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
@@ -66,6 +67,14 @@ class PasskeyService
                 userVerification: AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED,
                 residentKey: AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED,
             ),
+            // Registering a device twice would replace its key and leave a dead entry in the list.
+            excludeCredentials: $user->passkeys()->get()->map(
+                fn (Passkey $passkey): PublicKeyCredentialDescriptor => PublicKeyCredentialDescriptor::create(
+                    'public-key',
+                    (string) base64_decode(strtr($passkey->credential_id, '-_', '+/')),
+                    $passkey->transports ?? [],
+                ),
+            )->values()->all(),
         );
 
         $serializer = $this->serializer();

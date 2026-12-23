@@ -22,6 +22,19 @@ class UserPolicy
         return $actor->isAdmin() || $actor->id === $target->id;
     }
 
+    public function delete(User $actor, User $target): bool
+    {
+        if (! $actor->isAdmin() || $actor->id === $target->id) {
+            return false;
+        }
+
+        if ($target->role === UserRole::Admin->value && $this->isLastActiveAdmin($target)) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function manageRole(User $actor, User $target): bool
     {
         if (! $actor->isAdmin()) {
