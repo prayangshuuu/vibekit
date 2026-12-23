@@ -95,7 +95,7 @@ Install these once, from top to bottom:
 2. [Node.js](https://nodejs.org), the version marked LTS.
 3. [Git](https://git-scm.com).
 4. One coding agent: [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex) or [Antigravity](https://antigravity.google).
-5. Optional: the [GitHub CLI](https://cli.github.com). Sign in with `gh auth login` to also save your app in a private GitHub repository.
+5. Optional: the [GitHub CLI](https://cli.github.com). Sign in once with `gh auth login`, and your app is saved in a private GitHub repository automatically.
 
 You type the commands below into a **terminal**, a window for text commands. On a Mac, press `⌘ Space`, type `Terminal` and press Enter. On Windows, first [install WSL](https://learn.microsoft.com/windows/wsl/install), then open `Ubuntu` from the Start menu and install Node.js, Git and the agent in there.
 
@@ -109,9 +109,16 @@ npx skills add prayangshuuu/vibekit -g
 
 If you installed it before, get the newest version with `npx skills update vibekit -g`.
 
-### 2. Open your agent
+### 2. Make a folder and open your agent in it
 
-Go to the folder where you keep your projects and start the agent. These commands let it work without asking for permission at every step:
+**This folder becomes your app and your new repository**, so start with an empty one:
+
+```bash
+mkdir toolshare
+cd toolshare
+```
+
+Then start the agent. These commands let it work without asking for permission at every step:
 
 | Agent | Command |
 |---|---|
@@ -136,6 +143,8 @@ Time: 24 hours
 
 In Codex, write `$vibekit` instead of `/vibekit`. Use any language, and any idea: small, silly or huge. If you leave out the app name, repo name or time, it asks for them once. It decides everything else itself and writes it down in `docs/PLAN.md`, where you can change it. For a hackathon, also paste the theme and the judging criteria.
 
+If the folder already has other files in it, the app gets its own folder inside it, so that nothing of yours is mixed up. In a Git project of yours, that folder is next to the project.
+
 The time decides how much gets built:
 
 | Time | What you get |
@@ -148,24 +157,23 @@ The time decides how much gets built:
 
 Even a one-hour build is split into small prompts, so there is always something working to show.
 
-### 4. Switch to your project
+### 4. Let it work
 
-When the plan, documents and build prompts are ready, the agent stops and shows you the folder of your new app. Open a new terminal, go there and start your agent again:
+You don't have to do anything else. In the same folder and without more questions, your agent:
 
-```bash
-cd toolshare
-claude --dangerously-skip-permissions
-```
+1. puts vibekit into the folder and renames everything to your app,
+2. creates your private GitHub repository, if you are signed in,
+3. writes the plan, the documents and many small build prompts,
+4. executes all prompts, one after the other, and looks at each part working,
+5. runs all tests and quality checks before it delivers.
 
-Then type one line, with the number of prompts it told you:
+It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, start your agent in the same folder again and type one line, with the number of prompts it told you:
 
 ```text
 Execute prompt 1 - 20
 ```
 
-That is all. It builds everything without asking you anything, looks at each part working before the next one, and cuts the least important features first if time runs short. Before it delivers, it runs all tests and quality checks. Builds of 8 hours or more also run them along the way.
-
-If it is ever interrupted, type the same line again. It skips what is done.
+It skips what is done.
 
 ### 5. Show it and change it
 
@@ -184,7 +192,7 @@ To change something, open your agent in the same folder and say it in your own w
 > [!TIP]
 > Many hackathons have rules about templates and AI tools. Read them before you start, and name vibekit and your agent in your submission if they ask for it.
 
-Good to know: building an app uses a lot of your agent's quota. Your app gets its own Git history with you as the only author, the old one is saved next to your folder, and nothing is ever pushed to vibekit.
+Good to know: building an app uses a lot of your agent's quota. Your app gets its own Git history with you as the only author, the template's history is saved in a file next to your folder, and nothing is ever pushed to vibekit.
 
 ### Step by step, without the skill
 

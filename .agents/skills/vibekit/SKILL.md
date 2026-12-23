@@ -11,7 +11,7 @@ Input: the user's idea, or `continue`.
 
 `SKILL` below is the folder of this file. After phase 2 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
 
-The work is split over two sessions. The first one plans and writes all documents and prompts (phases 1 to 4). Then the user opens the new project folder and writes `Execute prompt 1 - N`, and the second one builds the whole app (phases 5 and 6).
+**The folder the user is in becomes their app and their new repository.** Everything happens there, in one run: prepare it, plan, write the prompts, execute all prompts, check, deliver. The user never has to switch folders or start a second session.
 
 ## Rules for the whole run
 
@@ -25,10 +25,10 @@ The work is split over two sessions. The first one plans and writes all document
 
 ## Resume
 
-For `continue` or `Execute prompt X - Y`, find the app first: the current folder, or a folder directly below or next to it that has `docs/PLAN.md`. If several match, take the one the user names or the one changed last, and say which.
+For `continue` or `Execute prompt X - Y`, work in the current folder. Only if it has no `docs/PLAN.md`, look in the folders directly below it.
 
 - `docs/prompts/PROGRESS.md` exists: go to phase 5 and start with the first prompt that is not `done`.
-- Only `docs/PLAN.md` exists: finish phases 3 and 4.
+- Only `docs/PLAN.md` exists: finish phases 3 and 4, then go on.
 - Neither exists: the clone may be half prepared. Find the first unfinished step of phase 2 from the state of the repository.
 
 Never clone, rename or reset the history again for a project that was already renamed.
@@ -41,46 +41,47 @@ Read the idea, app name, repo name and time from the user's message, in any word
 bash SKILL/scripts/doctor.sh
 ```
 
-Fix what you can yourself, such as starting Docker. Explain the rest one step at a time. Planning only needs Git, so if Docker is missing, give the download link, go on, and remind the user in the handoff.
+Fix what you can yourself, such as starting Docker. Explain the rest one step at a time. Planning only needs Git, so if Docker is missing, give the download link, go on, and tell the user to install it while you plan. If it is still missing when the build starts, write the code that does not need it and check again before each prompt.
 
 Then ask **only for what is missing**, in one short message:
 
 > 1. What is your app called?
-> 2. What should the repo be called? I use it for the folder and for a private GitHub repository.
+> 2. What should the GitHub repo be called? I create it for you, and only you can see it.
 > 3. How much time do you have until it must be ready? For example: 6 hours, 2 days, 2 weeks.
 >
 > Say "you choose" for anything you don't mind.
 
 Leave out every question that is already answered. Add "What should your app do? One sentence is enough." only if there is no idea, with three fun examples and the option "surprise me". Add "Which name and email should I save your work under? A nickname is fine." only if the check says that they are missing. If nothing is missing, ask nothing and start.
 
-After the reply, go on without a second round. If something is still open, choose a short, memorable app name, make the repo name from the app name, and assume 24 hours. "Fast" also means 24 hours. If the user wants no GitHub repository, note it in the plan.
+After the reply, go on without a second round. If something is still open, choose a short, memorable app name, make the repo name from the app name, and assume 24 hours. "Fast" also means 24 hours. If the user wants no GitHub repository, note it in the plan and leave out `publish.sh`. If GitHub is not connected, leave out the word GitHub in question 2 and go on without it. Never stop to ask for a login.
 
 **Any idea is good enough.** Turn a vague, tiny or huge one into something that can be built in the time: "an app for my cat" becomes a feeding and vet diary with photos, "like YouTube" becomes a video page for one club. Keep what the user is excited about, and never answer that an idea is too small, too big or unclear.
 
-The app name must start with a letter and may contain only letters, digits, spaces, dots and hyphens. If it does not fit, use the closest name that does and say so.
+The app name can be in any language. The repo name needs English letters, digits or hyphens, so turn "Tool Share!" into `tool-share` yourself.
 
-## 2. Make the project theirs
+## 2. Turn this folder into their app
 
-1. Get the template:
+1. Put the template into the folder the user is in:
 
    ```bash
    bash SKILL/scripts/get-vibekit.sh "App Name" "repo-name"
    ```
 
-   The last line it prints is the project folder. Work only there from now on, with absolute paths if your tools do not keep the current folder. If the folder already exists, use a similar repo name. If cloning fails, **stop**.
+   It uses an empty folder, an empty Git repository or a fresh copy of vibekit as it is. Only if the folder already holds other files does it make a folder with the repo name, so that nothing of the user gets mixed up or lost. The last line it prints is the folder to work in, with absolute paths if your tools do not keep the current folder. If it is a new one, tell the user its path and go on. If the download fails, **stop**.
 2. Read `AGENTS.md` in that folder for the project's commands and rules, and continue with the `SKILL.md` in it if it differs from this one.
-3. Rename it and give it its own history, so that the user never sees the template's commits:
+3. Rename it, give it its own history and save it on GitHub:
 
    ```bash
    bash SKILL/scripts/only-me.sh
-   bash SKILL/scripts/rename.sh "App Name"
+   bash SKILL/scripts/rename.sh "App Name" "repo-name"
    git add -A && git commit -m "chore: rename the project"
    bash SKILL/scripts/fresh-history.sh --yes
+   bash SKILL/scripts/publish.sh "repo-name"
    ```
 
-   This deletes the template's history in the new folder only and commits everything again as the user, dated now. The old history is saved next to the folder. Check it: `git log --format='%an <%ae> %ad'` may only show the user and today. If it shows anyone else, stop.
+   This removes the template's history from this folder and commits everything again as the user, dated now. The old history is saved next to the folder. Check it: `git log --format='%an <%ae> %ad'` may only show the user and today. If it shows anyone else, stop.
 
-If `rename.sh` refuses the name, use a close variant in the same folder and say so.
+   `publish.sh` uses the GitHub login of the terminal and creates a private repository. If the name is taken, it uses a similar one: tell the user which. If GitHub is not connected or the upload fails, go on, and give the user the command at the end.
 
 With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts.
 
@@ -104,7 +105,7 @@ Planning and documents may take about a tenth of the time. Keep the last fifth f
 
 Write `docs/PLAN.md`:
 
-- **Facts:** app name, repo name, folder, start time, deadline with time zone, and whether to create a GitHub repository.
+- **Facts:** app name, folder, address of the GitHub repository or "none", start time, and deadline with time zone.
 - **Idea:** three sentences, the users, the problem and the main user journey.
 - **What makes it win:** the one moment in the demo that people will remember, and why this is better than what exists. If the user gave a hackathon theme, rules or judging criteria, connect every feature to them. Use AI only where it makes the app better.
 - **Decisions:** everything you chose for the user, one line each, so that they can change it later. Unless the idea says otherwise: one organisation per installation, no online payments, a website that works well on phones, no separate mobile app.
@@ -121,34 +122,19 @@ Then review the plan with fresh eyes. With less than 3 hours, do it yourself in 
 
 Improve the plan yourself. Do not ask the user to approve it.
 
-## 4. Write the documents and prompts, then hand over
+## 4. Write the documents and prompts
 
 Follow [references/prompts.md](references/prompts.md). Review the set once: is every must-have feature covered by exactly one prompt, can each prompt be checked, is each one small, and do all of them fit before the deadline? Commit the documents, and write `docs/prompts/PROGRESS.md` last, because it marks this phase as finished.
 
-If this session was started inside the project folder, say in a few lines what will be built and go on with phase 5.
+Then tell the user in a few short lines what they will get, the two or three decisions they are most likely to want to change, and the deadline. Add this, with the real number, and **go straight on with phase 5 without waiting for an answer**:
 
-Otherwise **stop here** and tell the user to switch to the project. A new session in that folder has the right rules and an empty context. Fill in this message, with the real absolute path and the real number of prompts:
-
-> **App Name is planned and ready to build.**
->
-> You get: the must-have features in three to five short lines.
-> I decided: the two or three decisions they are most likely to want to change. Everything is in `docs/PLAN.md`.
-> Commits are made as: name and email.
->
-> **Now switch to your project:**
->
-> 1. Open Docker Desktop and leave it open.
-> 2. Open a new terminal and go to the folder: `cd "/full/path/to/repo-name"`
-> 3. Start your agent there: `claude`. If you started this session with a flag that skips permission prompts, use it again.
-> 4. Type: `Execute prompt 1 - N`
->
-> That is all. It builds, checks and finishes everything without asking you anything. Your deadline: date and time. If it is ever interrupted, type the same line again.
+> I am building it now. You don't need to do anything. If I ever get interrupted, open this folder again and type: `Execute prompt 1 - N`
 
 ## 5. Build
 
 `Execute prompt 1 - 20` means: carry out all of these prompts, in order, without stopping. `continue` means all that are not `done`. Skip prompts that are already `done`.
 
-Read `docs/prompts/MASTER_PROMPT.md` and follow its *Auto mode* section. It holds the complete rules for the build, so that they also apply in an agent that does not have this skill. If the range includes the last prompt, go on with phase 6.
+Start the first prompt right after phase 4, in the same run. Read `docs/prompts/MASTER_PROMPT.md` and follow its *Auto mode* section. It holds the complete rules for the build, so that they also apply in an agent that does not have this skill. If the range includes the last prompt, go on with phase 6.
 
 ## 6. Finish
 
@@ -156,6 +142,7 @@ Everything must have been checked in the last prompt: `./bin/ci`, the browser te
 
 - That the app is ready. Open it in their browser if you can, and give the address, the demo email and the password. Then how to sign in as an admin.
 - Three things to try first.
+- Where the app is: the folder and the GitHub address.
 - How to go on: open this folder, start the agent and say what to change in their own words, such as "make the buttons green", "add a page for my friends", "it is broken" or "undo that".
 - How to give the demo.
 - Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).

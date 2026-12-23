@@ -1,21 +1,30 @@
 #!/usr/bin/env bash
 # Turns a fresh vibekit clone into another app: package, config, database, Docker, cache and email names.
-# Usage: rename.sh "My App"
+# Usage: rename.sh "My App" [repo-name]   The repo name helps if the app name has no English letters.
 set -euo pipefail
 
-NAME="${1:?Usage: rename.sh \"My App\"}"
+INPUT="${1:?Usage: rename.sh \"My App\" [repo-name]}"
 cd "$(git rev-parse --show-toplevel)"
 
 fail() { echo "Error: $*" >&2; exit 1; }
+slug() { printf '%s' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cd 'a-z0-9' | cut -c1-40; }
 
-[[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9\ .-]{0,49}$ ]] || fail "Start the name with a letter and use only letters, digits, spaces, dots and hyphens."
-SLUG="$(printf '%s' "$NAME" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+# People see the name, in any language. Quotes, backslashes, dollar signs and backticks would break .env.
+NAME="$(printf '%s' "$INPUT" | tr '\n\r\t' '   ' | tr -d '"\\$`' | sed 's/^ *//; s/ *$//')"
+[ -n "$NAME" ] || fail "\"$INPUT\" cannot be used as a name."
+
+# The code uses a short name with only a-z and 0-9, such as recipebox.
+SLUG="$(slug "$NAME")"
+[ ${#SLUG} -ge 2 ] || SLUG="$(slug "${2:-}")"
+[ -n "$SLUG" ] || SLUG=myapp
+[[ "$SLUG" =~ ^[a-z] ]] || SLUG="app$SLUG"
 case "$SLUG" in
     *vibekit*) fail "Choose a name other than vibekit." ;;
-    # Names the project already uses, and names that make the tests treat your database as disposable.
-    test | testing | app | auth | cache | database | filesystems | inertia | logging | mail | queue | sanctum | scramble | sentry | services | session)
-        fail "\"$NAME\" clashes with a name the project already uses." ;;
+    # A name that the tests treat as a database they may erase.
+    test | testing) SLUG="${SLUG}app" ;;
 esac
+# Names the project already uses.
+[ "$SLUG" != app ] && [ ! -e "config/$SLUG.php" ] || SLUG="${SLUG}app"
 [ -f config/vibekit.php ] || fail "config/vibekit.php is missing, so this project was already renamed."
 [ ! -e "config/$SLUG.php" ] || fail "config/$SLUG.php already exists."
 [ -z "$(git status --porcelain)" ] || fail "Commit or stash your changes first."
@@ -38,6 +47,11 @@ perl -pi -e '
     s/VIBEKIT/uc $ENV{SLUG}/ge;
     s/vibekit/$ENV{SLUG}/gi;
 ' "${FILES[@]}"
+
+# Docker would name the containers after the folder, and two folders with the same name would replace each other's.
+{ printf 'name: "%s"\n\n' "$SLUG"; cat compose.yaml; } >compose.yaml.new
+cat compose.yaml.new >compose.yaml
+rm compose.yaml.new
 
 # The original notice has to stay under the MIT license.
 OWNER="$(git config user.name || true)"
@@ -66,4 +80,9 @@ It prints the address of the app when it is ready, usually http://127.0.0.1:8000
 README
 
 echo "Renamed to \"$NAME\" ($SLUG)."
-echo "Next: run \"composer update --lock\", because the package name is part of the lock file's checksum."
+# The package name is part of the lock file's checksum.
+if command -v composer >/dev/null && composer update --lock --no-install --no-scripts --ignore-platform-reqs --quiet 2>/dev/null; then
+    echo "Updated composer.lock."
+else
+    echo "Next: run \"composer update --lock\" in the web container."
+fi

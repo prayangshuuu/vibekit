@@ -40,11 +40,11 @@ The app must run after every prompt, and the main user journey must work from st
 **The first prompts** make the project run and look like the user's. Split these steps over 2 or 3 prompts:
 
 1. Start the app with `./bin/setup` and fix what does not start. It chooses free ports itself and prints the address. Never stop the user's other apps.
-2. Run `composer update --lock`, because the package name changed.
+2. Run `composer validate --strict` in the web container. If the lock file is out of date, run `composer update --lock`, because the package name changed.
 3. Give the app its own look: colors, tagline in the branding config, landing page, and `public/logo.svg` with a simple mark. Update the package description in `composer.json` and `SECURITY.md`.
 4. `git grep -i vibekit` must find nothing except in `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
 5. Hide or remove the features that the plan does not need. To **hide** one, switch it off by default and take it out of the navigation. To **remove** one, delete its routes, controllers, services, models, jobs, pages, navigation, admin screens, settings, tests and documentation. While the app has no users, also delete its migrations instead of adding new ones that drop tables. Take one feature at a time, search for leftovers and commit. Run `npm run api:types` at the end. Hiding is one prompt. Removing is one prompt for every few features.
-6. Create the GitHub repository unless the plan says not to: `gh repo create <repo-name> --private --source . --push`. If the name is taken, use a similar one, and never push to a repository that already existed. If `gh` is missing or not signed in, go on without it and give the user the commands at the end.
+6. If the plan names no GitHub repository but the user wants one, try `bash .agents/skills/vibekit/scripts/publish.sh "repo-name"` again. It does nothing if GitHub is not connected.
 
 **The prompts in between** each deliver one feature that a user can try, from the database to the page. Start with the main journey. Admin screens and integrations come later.
 
@@ -60,11 +60,11 @@ The app must run after every prompt, and the main user journey must work from st
 
 Copy this section into `MASTER_PROMPT.md` and fill in which kind of build it is:
 
-> The owner writes `Execute prompt 1 - N` once and comes back to a finished app.
+> `Execute prompt 1 - N` means that the owner comes back to a finished app.
 >
 > - Carry out every prompt in the range, in order. Do not end your turn between prompts and never ask a question. If your tools allow it, use a new agent for each prompt to keep the context small, and check its result yourself.
 > - Before each prompt, mark it `doing` in `PROGRESS.md` and compare `date` with the deadline there. If the work is behind, move *should* features to *later*, least important first. Never cut the main journey, permission checks, the demo or the final gates. If the deadline has passed, go straight to the last prompts.
-> - After each prompt, see it work: open the page or call the endpoint, and try it as the wrong user if it touches private data. Then write the report and mark it `done`. Say in one sentence what is ready.
+> - After each prompt, see it work: open the page or call the endpoint, and try it as the wrong user if it touches private data. Then write the report and mark it `done`. Push if there is a GitHub repository, so that nothing gets lost. Say in one sentence what is ready.
 > - **Short build (less than 8 hours):** between prompts, only run the tests of what you just built. `./bin/ci`, the browser tests and GitHub Actions run in the last prompt.
 > - **Long build (8 hours or more):** also run `./bin/check` before each commit and `./bin/ci` before each push, and fix GitHub Actions when it fails. All gates run again in the last prompt.
 > - A key or account is missing: build it so that the app runs without it, with sample data that is clearly marked as such, and list the key for the owner.

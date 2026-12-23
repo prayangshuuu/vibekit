@@ -46,6 +46,7 @@ fi
 
 # If another app already uses a port, take the next free one and remember it in .env.
 env_value() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2- | tr -d "\"' "; }
+env_value_raw() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2- | sed 's/^"//; s/"$//'; }
 set_env() {
     if grep -qE "^$1=" .env; then
         sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak
@@ -133,7 +134,8 @@ for page in /up /login; do
 done
 
 echo ""
-echo "vibekit is ready!"
+READY_NAME="$(env_value_raw APP_NAME)"
+echo "${READY_NAME:-vibekit} is ready!"
 echo "  App URL:      $APP_URL_LOCAL"
 echo "  Sign in:      test@example.com with the password: password"
 echo "  Admin panel:  $APP_URL_LOCAL/admin (bootstrap via: docker compose exec web php artisan vibekit:provision-admin)"

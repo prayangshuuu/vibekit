@@ -71,5 +71,5 @@ git gc -q --prune=now
 
 echo "New history: $(git rev-list --count HEAD) commits by $(git log -1 --format='%an <%ae>')."
 if [ -n "$(git remote)" ]; then
-    echo "The remote \"$(git remote | head -1)\" still has the old history. Replacing it needs a force push, so ask the owner first."
+    echo "The remote \"$(git remote | head -1)\" was kept. If it is not empty, do not push over it: that would need a force push."
 fi
