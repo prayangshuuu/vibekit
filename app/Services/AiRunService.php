@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Contracts\GeminiClientInterface;
 use App\Jobs\ExecuteAiRunJob;
+use App\Models\AiConversationMessage;
 use App\Models\AiPromptVersion;
+use App\Models\AiResponseCache;
 use App\Models\AiRun;
 use App\Models\AiTokenBudget;
+use App\Models\KbDocument;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,10 +26,13 @@ class AiRunService
 
     public const MAX_OUTPUT_TOKENS = 1_024;
 
+    public const MAX_HISTORY_EXCHANGES = 6;
+
     public function __construct(
         private readonly RuntimeSettingsService $settings,
         private readonly AiPromptService $prompts,
         private readonly GeminiClientInterface $gemini,
+        private readonly KbRetrievalService $retrieval,
         private readonly AuditService $audit,
     ) {}
 
@@ -56,6 +63,35 @@ class AiRunService
         $version = $this->prompts->latestPublished($promptKey);
         if (! $version instanceof AiPromptVersion) {
             throw ValidationException::withMessages(['prompt_key' => ['Prompt key is not published or enabled.']]);
+        }
+
+        $history = $this->loadHistory($user, $promptKey, $conversationId);
+        $corpusEpoch = $this->corpusEpoch($user);
+        $cacheKey = $this->computeCacheKey($user, $version, $normalizedInput, $history, $corpusEpoch);
+
+        $cached = AiResponseCache::query()
+            ->where('cache_key', $cacheKey)
+            ->where('user_id', $user->id)
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if ($cached !== null) {
+            return AiRun::query()->create([
+                'user_id' => $user->id,
+                'prompt_id' => $version->prompt_id,
+                'prompt_version_id' => $version->id,
+                'conversation_id' => $conversationId,
+                'idempotency_key' => $idempotencyKey !== null && trim($idempotencyKey) !== '' ? trim($idempotencyKey) : null,
+                'input_text' => $normalizedInput,
+                'status' => 'succeeded',
+                'result' => $cached->result,
+                'model' => $version->model,
+                'input_tokens' => 0,
+                'output_tokens' => 0,
+                'reserved_tokens' => 0,
+                'cache_hit' => true,
+                'latency_ms' => 0,
+            ]);
         }
 
         $estimatedTokens = min(8192, (int) ceil(mb_strlen($normalizedInput, 'UTF-8') / 4) + self::MAX_OUTPUT_TOKENS);
@@ -102,7 +138,14 @@ class AiRunService
 
         $user = $run->user;
         $version = $run->promptVersion;
-        if ($user === null || ! $user->isActive() || ! $this->settings->flag('flag_ai_enabled') || $version === null) {
+        if (
+            $user === null
+            || ! $user->isActive()
+            || ! $this->settings->flag('flag_ai_enabled')
+            || $version === null
+            || $version->prompt === null
+            || ! $version->prompt->enabled
+        ) {
             $run->forceFill([
                 'status' => 'failed',
                 'error_code' => 'unavailable',
@@ -128,7 +171,25 @@ class AiRunService
         $totalOutputTokens = 0;
 
         try {
-            $delimitedInput = "<user_input>\n{$run->input_text}\n</user_input>";
+            $promptKey = $version->prompt->key;
+            $history = $this->loadHistory($user, $promptKey, $run->conversation_id);
+
+            $contextSnippets = [];
+            $hasEligibleDocs = KbDocument::query()
+                ->whereNotNull('active_revision_id')
+                ->where('visibility', '!=', 'hidden')
+                ->where(function ($q) use ($user): void {
+                    $q->where('visibility', 'global')
+                        ->orWhere(fn ($pq) => $pq->where('visibility', 'private')->where('owner_id', $user->id));
+                })
+                ->exists();
+
+            if ($hasEligibleDocs) {
+                $contextSnippets = $this->retrieval->retrieve($user, $run->input_text);
+            }
+
+            $delimitedInput = $this->buildDelimitedPromptInput($run->input_text, $history, $contextSnippets);
+
             $response = $this->gemini->generateStructured(
                 model: $version->model,
                 systemPrompt: $version->system_prompt,
@@ -142,7 +203,6 @@ class AiRunService
 
             $decoded = $this->decodeAndValidate($response['raw_text'], $version->response_schema);
 
-            // One bounded corrective retry on invalid JSON/schema output
             if ($decoded === null) {
                 $retryResponse = $this->gemini->generateStructured(
                     model: $version->model,
@@ -182,6 +242,38 @@ class AiRunService
                 'latency_ms' => $latencyMs,
             ])->save();
 
+            // Store private cache (10-minute TTL)
+            $corpusEpoch = $this->corpusEpoch($user);
+            $cacheKey = $this->computeCacheKey($user, $version, $run->input_text, $history, $corpusEpoch);
+            AiResponseCache::query()->updateOrCreate(
+                ['cache_key' => $cacheKey],
+                [
+                    'user_id' => $user->id,
+                    'prompt_version_id' => $version->id,
+                    'corpus_epoch' => $corpusEpoch,
+                    'result' => $decoded,
+                    'expires_at' => now()->addMinutes(10),
+                ],
+            );
+
+            // Persist encrypted bounded conversation history
+            if ($run->conversation_id !== null && $run->conversation_id !== '') {
+                AiConversationMessage::query()->create([
+                    'user_id' => $user->id,
+                    'prompt_key' => $promptKey,
+                    'conversation_id' => $run->conversation_id,
+                    'role' => 'user',
+                    'content_ciphertext' => Crypt::encryptString($run->input_text),
+                ]);
+                AiConversationMessage::query()->create([
+                    'user_id' => $user->id,
+                    'prompt_key' => $promptKey,
+                    'conversation_id' => $run->conversation_id,
+                    'role' => 'assistant',
+                    'content_ciphertext' => Crypt::encryptString((string) json_encode($decoded)),
+                ]);
+            }
+
             return $run->refresh();
         } catch (\Throwable) {
             $latencyMs = (int) round((hrtime(true) - $start) / 1_000_000);
@@ -196,6 +288,11 @@ class AiRunService
 
             return $run->refresh();
         }
+    }
+
+    public function purgeCacheForUser(User $user): void
+    {
+        AiResponseCache::query()->where('user_id', $user->id)->delete();
     }
 
     public function reserveBudget(User $user, int $tokens): void
@@ -248,6 +345,104 @@ class AiRunService
                 }
             }
         });
+    }
+
+    /**
+     * @return list<array{role: string, content: string}>
+     */
+    private function loadHistory(User $user, string $promptKey, ?string $conversationId): array
+    {
+        if ($conversationId === null || trim($conversationId) === '') {
+            return [];
+        }
+
+        $rows = AiConversationMessage::query()
+            ->where('user_id', $user->id)
+            ->where('prompt_key', $promptKey)
+            ->where('conversation_id', trim($conversationId))
+            ->orderByDesc('id')
+            ->limit(self::MAX_HISTORY_EXCHANGES * 2)
+            ->get()
+            ->reverse()
+            ->values();
+
+        $history = [];
+        foreach ($rows as $row) {
+            try {
+                $history[] = [
+                    'role' => $row->role,
+                    'content' => Crypt::decryptString($row->content_ciphertext),
+                ];
+            } catch (\Throwable) {
+                // Skip undecryptable legacy entry
+            }
+        }
+
+        return $history;
+    }
+
+    private function corpusEpoch(User $user): string
+    {
+        $docs = KbDocument::query()
+            ->whereNotNull('active_revision_id')
+            ->where('visibility', '!=', 'hidden')
+            ->where(function ($q) use ($user): void {
+                $q->where('visibility', 'global')
+                    ->orWhere(fn ($pq) => $pq->where('visibility', 'private')->where('owner_id', $user->id));
+            })
+            ->orderBy('id')
+            ->get(['id', 'active_revision_id']);
+
+        return hash('sha256', (string) json_encode($docs->toArray()));
+    }
+
+    /**
+     * @param  list<array{role: string, content: string}>  $history
+     */
+    private function computeCacheKey(
+        User $user,
+        AiPromptVersion $version,
+        string $normalizedInput,
+        array $history,
+        string $corpusEpoch,
+    ): string {
+        return hash('sha256', (string) json_encode([
+            'u' => $user->id,
+            'pv' => $version->id,
+            'm' => $version->model,
+            'ce' => $corpusEpoch,
+            'h' => $history,
+            'i' => $normalizedInput,
+        ]));
+    }
+
+    /**
+     * @param  list<array{role: string, content: string}>  $history
+     * @param  list<array{chunk_id: int, document_id: int, title: string, content: string, similarity: float, token_count: int}>  $context
+     */
+    private function buildDelimitedPromptInput(string $inputText, array $history, array $context): string
+    {
+        $parts = [];
+
+        if ($context !== []) {
+            $ctxText = array_map(
+                static fn (array $c): string => "[{$c['title']}]\n{$c['content']}",
+                $context,
+            );
+            $parts[] = "<retrieved_context>\n".implode("\n---\n", $ctxText)."\n</retrieved_context>";
+        }
+
+        if ($history !== []) {
+            $histText = array_map(
+                static fn (array $h): string => "{$h['role']}: {$h['content']}",
+                $history,
+            );
+            $parts[] = "<conversation_history>\n".implode("\n", $histText)."\n</conversation_history>";
+        }
+
+        $parts[] = "<user_input>\n{$inputText}\n</user_input>";
+
+        return implode("\n\n", $parts);
     }
 
     /**
