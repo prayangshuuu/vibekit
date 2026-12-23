@@ -43,7 +43,7 @@ After each change run `./bin/check`, and run `./bin/ci` before opening a pull re
 
 ## Building from prompts
 
-When the user writes `Execute prompt 1 - 20`, read `docs/prompts/MASTER_PROMPT.md` and carry out `docs/prompts/prompt_1.md` to `prompt_20.md` in order, following its *Auto mode* section. Skip those that `docs/prompts/PROGRESS.md` marks as `done`. Do not stop or ask between prompts. These files exist only in apps that were planned with the skill below.
+When the user writes `Execute prompt 1 - 20`, read `docs/prompts/MASTER_PROMPT.md` and carry out `docs/prompts/prompt_1.md` to `prompt_20.md` in order, following its *Auto mode* section, which also decides when to run which checks. Skip those that `docs/prompts/PROGRESS.md` marks as `done`. Do not stop or ask between prompts. These files exist only in apps that were planned with the skill below.
 
 ## Starting a new app
 
