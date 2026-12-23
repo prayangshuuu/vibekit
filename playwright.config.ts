@@ -17,10 +17,17 @@ export default defineConfig({
         actionTimeout: 8_000,
         trace: 'retain-on-failure',
     },
-    webServer: {
-        command: `bash e2e/server.sh ${port}`,
-        url: `http://localhost:${port}/up`,
-        reuseExistingServer: false,
-        timeout: 60_000,
-    },
+    webServer: [
+        {
+            command: `php -S 127.0.0.1:${port + 1} e2e/gemini.php`,
+            port: port + 1,
+            reuseExistingServer: false,
+        },
+        {
+            command: `bash e2e/server.sh ${port}`,
+            url: `http://localhost:${port}/up`,
+            reuseExistingServer: false,
+            timeout: 60_000,
+        },
+    ],
 });

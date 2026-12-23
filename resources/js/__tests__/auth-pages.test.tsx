@@ -97,6 +97,9 @@ test('login shows field, provider and status messages', () => {
     render(<Login canResetPassword status="Your password has been reset." />);
 
     expect(screen.getByText('These credentials do not match our records.')).toBeTruthy();
+    const email = screen.getByLabelText('Email address');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(email.getAttribute('aria-describedby') ?? '')?.textContent).toBe('These credentials do not match our records.');
     expect(screen.getByRole('alert').textContent).toBe('Google sign-in was cancelled.');
     expect(screen.getByRole('status').textContent).toBe('Your password has been reset.');
 });
@@ -178,7 +181,7 @@ test('identity confirmation asks for what the account has', () => {
 
 test('the verification email can be sent again', () => {
     render(<VerifyEmail status="verification-link-sent" />);
-    expect(screen.getByText(/new verification link has been sent/)).toBeTruthy();
+    expect(screen.getByText(/sent a new verification link/)).toBeTruthy();
     click('Resend verification email');
     expect(inertia.post).toHaveBeenCalledWith('/verification.send', {});
 });

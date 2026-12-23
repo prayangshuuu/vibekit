@@ -47,7 +47,7 @@ export default function Sudo({ methods }: { methods: SudoMethods }) {
             <form onSubmit={submit} className="space-y-4">
                 <ErrorNotice error={error} />
                 {(errors.credential || errors.challenge_id || errors.email) && (
-                    <p role="alert" className="text-destructive text-sm">
+                    <p role="alert" className="text-danger text-sm">
                         {errors.credential || errors.challenge_id || errors.email}
                     </p>
                 )}

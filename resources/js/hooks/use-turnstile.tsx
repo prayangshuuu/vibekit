@@ -87,7 +87,7 @@ function TurnstileWidget({ siteKey, action, onToken }: { siteKey: string; action
         <>
             <div ref={box} />
             {failed && (
-                <p role="alert" className="text-destructive text-sm">
+                <p role="alert" className="text-danger text-sm">
                     The human check could not run. Turn off any content blocker for this page, then reload it.
                 </p>
             )}

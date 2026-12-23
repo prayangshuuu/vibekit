@@ -11,15 +11,18 @@ export default function Welcome() {
     const { auth, branding, name } = usePage<SharedData>().props;
     const isOn = useModules();
     const appName = branding?.name || name;
+    const offers = [isOn('tickets') && 'get support', isOn('ai') && 'run AI prompts', isOn('referrals') && 'invite friends'].filter(
+        (offer) => offer !== false,
+    );
+    const listed = offers.join(', ');
 
     return (
         <PublicShellLayout>
             <Head title={appName} />
             <section className="border-border bg-card mx-auto max-w-2xl rounded-lg border p-8 shadow-sm">
-                <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">Laravel 12 · PostgreSQL 17 · pgvector · Redis</p>
-                <h1 className="mt-2 text-2xl font-semibold tracking-tight">{appName}</h1>
-                <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
-                    {branding?.tagline ?? ''} Shared shell, theme persistence, command palette (⌘K / Ctrl+K), and v1 OpenAPI baseline are active.
+                <h1 className="text-3xl font-semibold tracking-tight text-balance">{branding?.tagline || appName}</h1>
+                <p className="text-muted-foreground mt-3 leading-relaxed">
+                    {offers.length > 0 ? `Sign in to ${listed}, and manage your account in one place.` : 'Sign in to manage your account.'}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                     {auth?.user ? (

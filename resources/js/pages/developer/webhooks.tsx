@@ -17,22 +17,12 @@ import { useModules } from '@/hooks/use-modules';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { toast } from '@/lib/toast';
+import { type ApiSchemas } from '@/types';
 import { type FormEvent, useState } from 'react';
 
-interface WebhookItem {
-    id: string;
-    url: string;
-    subscribed_events: string[];
-    enabled: boolean;
-}
+type WebhookItem = ApiSchemas['WebhookEndpointResource'];
 
-interface DeliveryItem {
-    id: string;
-    event: string;
-    status: string;
-    attempt_count: number;
-    created_at: string | null;
-}
+type DeliveryItem = ApiSchemas['WebhookDeliveryResource'];
 
 const WEBHOOKS_PATH = '/api/v1/webhooks';
 const EVENTS = ['ticket.created', 'ticket.replied', 'ticket.closed', 'referral.qualified', 'referral.rewarded'] as const;

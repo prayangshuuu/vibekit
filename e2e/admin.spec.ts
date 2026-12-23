@@ -1,13 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
-import { signInAsDemo } from './helpers';
-
-const dialog = (page: Page) => page.locator('.fi-modal-open:is([role=dialog], [role=alertdialog])').last();
-
-async function configure(page: Page, setting: string) {
-    await page.goto('/admin/app-settings');
-    await page.locator('.vk-row', { hasText: setting }).getByRole('button', { name: 'Configure' }).click();
-}
+import { configure, dialog, signInAsDemo, test } from './helpers';
 
 test('support conversation between a user and an admin', async ({ browser }) => {
     const user = await (await browser.newContext()).newPage();

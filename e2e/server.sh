@@ -22,7 +22,8 @@ export LARAVEL_STORAGE_PATH="$STORAGE"
 export APP_ENV=local APP_DEBUG=true APP_URL="http://localhost:$PORT" SANCTUM_STATEFUL_DOMAINS="localhost:$PORT"
 export DB_CONNECTION=sqlite DB_DATABASE="$DATABASE" DB_URL=
 export CACHE_STORE=file SESSION_DRIVER=database SESSION_COOKIE=vibekit_e2e QUEUE_CONNECTION=sync MAIL_MAILER=array
-export DEMO_MODE=true PHP_CLI_SERVER_WORKERS=4
+# AI requests go to e2e/gemini.php, never to the real service.
+export GEMINI_API_KEY=e2e GEMINI_BASE_URL="http://127.0.0.1:$((PORT + 1))" DEMO_MODE=true PHP_CLI_SERVER_WORKERS=4
 
 php -d variables_order=EGPCS artisan migrate --force --seed --quiet
 cd public

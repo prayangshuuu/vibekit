@@ -14,18 +14,12 @@ import { useApiResource } from '@/hooks/use-api-resource';
 import WorkspacePage from '@/layouts/workspace-page';
 import { apiRequest } from '@/lib/api';
 import { humanize } from '@/lib/format';
-import { type FormEvent, useRef, useState } from 'react';
+import { cn, queryParam } from '@/lib/utils';
+import { type ApiSchemas } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { type FormEvent, useCallback, useRef, useState } from 'react';
 
-interface AiRunItem {
-    id: string;
-    model: string;
-    status: string;
-    cache_hit: boolean;
-    input_tokens: number;
-    output_tokens: number;
-    result: Record<string, unknown> | null;
-    error_code: string | null;
-}
+type AiRunItem = ApiSchemas['AiRunResource'];
 
 const RUNS_PATH = '/api/v1/ai/runs';
 
@@ -42,6 +36,8 @@ interface Prompt {
 
 export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
     const [page, setPage] = useState(1);
+    const linkedId = queryParam(usePage().url, 'run');
+    const showLinked = useCallback((element: HTMLLIElement | null) => element?.scrollIntoView?.({ block: 'center' }), []);
     const [promptKey, setPromptKey] = useState(prompts[0]?.key ?? '');
     const [inputText, setInputText] = useState('');
     const runs = useApiResource<AiRunItem[]>(pagedPath(RUNS_PATH, page), { pollWhile: hasActiveRun });
@@ -131,7 +127,11 @@ export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
                             {(items) => (
                                 <ul className="space-y-3">
                                     {items.map((item) => (
-                                        <li key={item.id} className="rounded-md border p-3 text-sm">
+                                        <li
+                                            key={item.id}
+                                            ref={item.id === linkedId ? showLinked : undefined}
+                                            className={cn('rounded-md border p-3 text-sm', item.id === linkedId && 'border-ring')}
+                                        >
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <span className="font-medium">
                                                     Run #{item.id} <span className="text-muted-foreground font-normal">· {item.model}</span>
@@ -146,7 +146,12 @@ export default function AiRunsPage({ prompts = [] }: { prompts?: Prompt[] }) {
                                                 {item.error_code && ` · ${humanize(item.error_code)}`}
                                             </p>
                                             {item.result && (
-                                                <pre className="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs">
+                                                <pre
+                                                    tabIndex={0}
+                                                    aria-label={`Result of run #${item.id}`}
+                                                    role="region"
+                                                    className="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs"
+                                                >
                                                     {JSON.stringify(item.result, null, 2)}
                                                 </pre>
                                             )}

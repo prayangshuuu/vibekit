@@ -55,7 +55,6 @@ export default function PublicShellLayout({ children }: PublicShellLayoutProps) 
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setPaletteOpen(true)}
-                                aria-label="Open command palette"
                                 className="text-muted-foreground hidden gap-2 sm:inline-flex"
                             >
                                 <Search className="h-3.5 w-3.5" />

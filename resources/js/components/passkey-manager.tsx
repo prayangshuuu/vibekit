@@ -12,14 +12,10 @@ import { useApiResource } from '@/hooks/use-api-resource';
 import { apiRequest } from '@/lib/api';
 import { createPasskey, passkeyProblem } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
+import { type ApiSchemas } from '@/types';
 import { type FormEvent, useState } from 'react';
 
-interface PasskeySummary {
-    id: string;
-    name: string;
-    created_at: string | null;
-    last_used_at: string | null;
-}
+type PasskeySummary = ApiSchemas['PasskeyResource'];
 
 export function PasskeyManager() {
     const passkeys = useApiResource<PasskeySummary[]>('/api/v1/me/passkeys');

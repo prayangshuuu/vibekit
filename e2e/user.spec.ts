@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
-import { expectNoSidewaysScroll, signInAsDemo } from './helpers';
+import { expectNoSidewaysScroll, signInAsDemo, test } from './helpers';
 
 test('sign in with a password, and out again', async ({ page }) => {
     await page.goto('/tickets');

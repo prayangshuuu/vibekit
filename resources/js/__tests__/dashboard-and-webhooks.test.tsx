@@ -41,7 +41,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('the dashboard shows totals, and a dash for the one that failed to load', async () => {
+test('the dashboard links to each item, and says when a list failed instead of calling it empty', async () => {
     routes = {
         'GET /api/v1/tickets?per_page=4': () => json([{ id: '9', subject: 'Broken invoice', status: 'open', priority: 'normal' }], { total: 41 }),
         'GET /api/v1/ai/runs?per_page=4': () => new Response('{}', { status: 500 }),
@@ -50,10 +50,16 @@ test('the dashboard shows totals, and a dash for the one that failed to load', a
     };
     render(<Dashboard />);
 
-    expect(await screen.findByText('Broken invoice')).toBeTruthy();
+    expect((await screen.findByText('Broken invoice')).closest('a')?.getAttribute('href')).toBe('/tickets?ticket=9');
     expect(screen.getByText('41')).toBeTruthy();
     expect(screen.getByText('—')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back, Ada');
+
+    expect(screen.queryByText('No AI runs yet.')).toBeNull();
+    const run = { id: '5', model: 'gemini-2.5-flash', status: 'succeeded', input_tokens: 120, output_tokens: 30, cache_hit: false };
+    routes['GET /api/v1/ai/runs?per_page=4'] = () => json([run], { total: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect((await screen.findByText(/150 tokens/)).closest('a')?.getAttribute('href')).toBe('/ai?run=5');
 });
 
 test('the dashboard neither shows nor requests modules that are off', async () => {

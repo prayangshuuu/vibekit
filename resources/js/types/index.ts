@@ -1,4 +1,8 @@
 import { LucideIcon } from 'lucide-react';
+import { type components } from './api';
+
+/** Response shapes of the v1 API, generated from its OpenAPI contract with `npm run api:types`. */
+export type ApiSchemas = components['schemas'];
 
 export interface Auth {
     user: User | null;
@@ -59,7 +63,6 @@ export type Module = 'tickets' | 'referrals' | 'ai' | 'registrations';
 
 export interface SharedData {
     name: string;
-    quote?: { message: string; author: string };
     branding: Branding;
     /** Which modules an admin has switched on. */
     modules?: Record<Module, boolean>;
