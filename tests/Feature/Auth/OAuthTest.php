@@ -65,7 +65,7 @@ class OAuthTest extends TestCase
         $mockProvider = Mockery::mock(GoogleProvider::class);
         $mockProvider->shouldReceive('enablePKCE')->andReturnSelf();
         $mockProvider->shouldReceive('user')->andReturn($unverifiedSocialite);
-        Socialite::shouldReceive('buildProvider')->andReturn($mockProvider);
+        Socialite::shouldReceive('buildProvider')->once()->andReturn($mockProvider);
 
         $this->withSession(['oauth.provider' => 'google', 'oauth.intent' => 'login'])
             ->get('/oauth/google/callback')
@@ -88,6 +88,7 @@ class OAuthTest extends TestCase
             ->get('/oauth/google/callback')
             ->assertRedirect('/login')
             ->assertSessionHasErrors(['oauth']);
+        $this->assertStringContainsString('already exists', session('errors')->first('oauth'));
         $this->assertGuest();
     }
 
@@ -95,7 +96,7 @@ class OAuthTest extends TestCase
     {
         $this->enableProvider('github');
 
-        $ghUser = (new SocialiteUser)->setRaw(['id' => 'gh-100', 'email' => 'ghuser@example.com', 'email_verified' => true]);
+        $ghUser = (new SocialiteUser)->setRaw(['id' => 'gh-100', 'node_id' => 'n', 'login' => 'ghuser', 'email' => 'ghuser@example.com']);
         $ghUser->id = 'gh-100';
         $ghUser->name = 'GitHub User';
         $ghUser->email = 'ghuser@example.com';
@@ -103,7 +104,7 @@ class OAuthTest extends TestCase
         $mockProvider = Mockery::mock(GithubProvider::class);
         $mockProvider->shouldReceive('enablePKCE')->andReturnSelf();
         $mockProvider->shouldReceive('user')->andReturn($ghUser);
-        Socialite::shouldReceive('buildProvider')->andReturn($mockProvider);
+        Socialite::shouldReceive('buildProvider')->with(GithubProvider::class, Mockery::any())->andReturn($mockProvider);
 
         // Verified signup creates passwordless user + OauthIdentity
         $this->withSession(['oauth.provider' => 'github', 'oauth.intent' => 'login'])
@@ -149,7 +150,7 @@ class OAuthTest extends TestCase
         $mockGoogle = Mockery::mock(GoogleProvider::class);
         $mockGoogle->shouldReceive('enablePKCE')->andReturnSelf();
         $mockGoogle->shouldReceive('user')->andReturn($gUser);
-        Socialite::shouldReceive('buildProvider')->andReturn($mockGoogle);
+        Socialite::shouldReceive('buildProvider')->with(GoogleProvider::class, Mockery::any())->andReturn($mockGoogle);
 
         $this->actingAs($passwordUser)
             ->withSession([

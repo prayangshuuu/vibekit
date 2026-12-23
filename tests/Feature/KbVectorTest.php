@@ -104,6 +104,10 @@ class KbVectorTest extends TestCase
 
     public function test_scoped_retrieval_enforces_visibility_threshold_and_profile_isolation(): void
     {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Vector retrieval requires PostgreSQL with pgvector.');
+        }
+
         $owner = User::factory()->create();
         $other = User::factory()->create();
 

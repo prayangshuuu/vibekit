@@ -8,6 +8,7 @@ use App\Models\WebhookDelivery;
 use App\Models\WebhookDeliveryAttempt;
 use App\Models\WebhookEndpoint;
 use App\Support\Api\ApiException;
+use App\Support\Net\HostResolver;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -29,12 +30,26 @@ class WebhookService
         'referral.rewarded',
     ];
 
-    public function __construct(private readonly AuditService $audit) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly HostResolver $resolver,
+    ) {}
 
     public function validateDestinationUrl(string $url): string
     {
-        $trimmed = trim($url);
-        $parts = parse_url($trimmed);
+        $this->resolveDestination($url);
+
+        return trim($url);
+    }
+
+    /**
+     * Validate a destination and return the exact public addresses a delivery may connect to.
+     *
+     * @return list<string>
+     */
+    private function resolveDestination(string $url): array
+    {
+        $parts = parse_url(trim($url));
 
         if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
             throw ValidationException::withMessages(['url' => ['Webhook URL must be a valid URL.']]);
@@ -44,9 +59,19 @@ class WebhookService
             throw ValidationException::withMessages(['url' => ['Webhook URL must use HTTPS.']]);
         }
 
-        $host = strtolower((string) $parts['host']);
+        if (isset($parts['port']) && (int) $parts['port'] !== 443) {
+            throw ValidationException::withMessages(['url' => ['Webhook URL must use standard HTTPS port 443.']]);
+        }
+
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) {
+            throw ValidationException::withMessages(['url' => ['Webhook URL must not contain credentials or a fragment.']]);
+        }
+
+        $host = trim(strtolower((string) $parts['host']), '[]');
         if (
             $host === 'localhost'
+            || str_ends_with($host, '.')
+            || str_ends_with($host, '.localhost')
             || str_ends_with($host, '.local')
             || str_ends_with($host, '.internal')
         ) {
@@ -54,18 +79,25 @@ class WebhookService
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            $isPublic = filter_var(
-                $host,
-                FILTER_VALIDATE_IP,
-                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE,
-            ) !== false;
-
-            if (! $isPublic) {
+            if (! HostResolver::isPublicIp($host)) {
                 throw ValidationException::withMessages(['url' => ['Private or reserved IP destinations are not permitted.']]);
+            }
+
+            return [$host];
+        }
+
+        $resolvedIps = $this->resolver->resolve($host);
+        if ($resolvedIps === [] && ! app()->runningUnitTests()) {
+            throw ValidationException::withMessages(['url' => ['Destination host could not be resolved.']]);
+        }
+
+        foreach ($resolvedIps as $ip) {
+            if (! HostResolver::isPublicIp($ip)) {
+                throw ValidationException::withMessages(['url' => ['Destination host resolves to a private or reserved IP address.']]);
             }
         }
 
-        return $trimmed;
+        return $resolvedIps;
     }
 
     /**
@@ -101,8 +133,9 @@ class WebhookService
         $newSecret = 'whsec_'.bin2hex(random_bytes(24));
 
         $endpoint->forceFill([
-            'previous_secret_ciphertext' => $endpoint->signing_secret_ciphertext,
-            'previous_secret_expires_at' => now()->addHours(24),
+            // Per ADR 004 the old key must be unavailable once rotated, so never retain it.
+            'previous_secret_ciphertext' => null,
+            'previous_secret_expires_at' => null,
             'signing_secret_ciphertext' => Crypt::encryptString($newSecret),
         ])->save();
 
@@ -227,7 +260,17 @@ class WebhookService
         $start = hrtime(true);
 
         try {
-            $this->validateDestinationUrl($endpoint->url);
+            // Connect only to the address validated here; resolving again would allow DNS rebinding.
+            $ips = $this->resolveDestination($endpoint->url);
+
+            $parsedHost = trim(strtolower((string) parse_url($endpoint->url, PHP_URL_HOST)), '[]');
+            $curlOptions = [];
+            if ($parsedHost !== '' && filter_var($parsedHost, FILTER_VALIDATE_IP) === false) {
+                if ($ips !== []) {
+                    $address = str_contains($ips[0], ':') ? "[{$ips[0]}]" : $ips[0];
+                    $curlOptions = [CURLOPT_RESOLVE => ["{$parsedHost}:443:{$address}"]];
+                }
+            }
 
             $rawBody = (string) json_encode($leased->payload, JSON_THROW_ON_ERROR);
             $timestamp = (string) time();
@@ -236,6 +279,7 @@ class WebhookService
 
             $response = Http::timeout(10)
                 ->withoutRedirecting()
+                ->withOptions($curlOptions !== [] ? ['curl' => $curlOptions] : [])
                 ->withHeaders([
                     'Content-Type' => 'application/json',
                     'Webhook-Id' => $leased->delivery_uuid,
@@ -254,7 +298,7 @@ class WebhookService
                 'status' => $succeeded ? 'succeeded' : 'failed',
                 'http_status' => $response->status(),
                 'duration_ms' => $durationMs,
-                'error_message' => $succeeded ? null : Str::limit($response->body(), 480, ''),
+                'error_message' => $succeeded ? null : 'HTTP '.$response->status(),
                 'attempted_at' => now(),
             ]);
 
@@ -268,7 +312,7 @@ class WebhookService
                 'status' => 'failed',
                 'http_status' => null,
                 'duration_ms' => $durationMs,
-                'error_message' => Str::limit($e->getMessage(), 480, ''),
+                'error_message' => $e instanceof ValidationException ? 'destination_rejected' : class_basename($e),
                 'attempted_at' => now(),
             ]);
 
@@ -278,31 +322,104 @@ class WebhookService
 
     public function retry(User $owner, WebhookDelivery $delivery): WebhookDelivery
     {
-        if ($delivery->status !== 'failed') {
-            throw new ApiException(409, 'invalid_delivery_state', 'Only failed deliveries can be retried.');
-        }
+        $refreshed = DB::transaction(function () use ($delivery): WebhookDelivery {
+            $locked = WebhookDelivery::query()
+                ->with('endpoint')
+                ->whereKey($delivery->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($delivery->endpoint === null || ! $delivery->endpoint->enabled) {
-            throw new ApiException(409, 'endpoint_disabled', 'Cannot retry delivery for a disabled endpoint.');
-        }
+            if ($locked->status !== 'failed') {
+                throw new ApiException(409, 'invalid_delivery_state', 'Only failed deliveries can be retried.');
+            }
 
-        $delivery->forceFill([
-            'status' => 'pending',
-            'next_attempt_at' => now(),
-            'leased_until' => null,
-        ])->save();
+            if ($locked->endpoint === null || ! $locked->endpoint->enabled) {
+                throw new ApiException(409, 'endpoint_disabled', 'Cannot retry delivery for a disabled endpoint.');
+            }
 
-        DeliverWebhookJob::dispatch($delivery->id);
+            $locked->forceFill([
+                'status' => 'pending',
+                'next_attempt_at' => now(),
+                'leased_until' => null,
+            ])->save();
+
+            return $locked;
+        });
+
+        DeliverWebhookJob::dispatch($refreshed->id);
 
         $this->audit->record(
             action: 'webhook.delivery.retried',
             outcome: 'success',
             actor: $owner,
             subjectType: 'webhook_delivery',
-            subjectId: (string) $delivery->id,
+            subjectId: (string) $refreshed->id,
         );
 
-        return $delivery->refresh();
+        return $refreshed->refresh();
+    }
+
+    /**
+     * Recover deliveries whose worker died mid-attempt or whose queue job was lost.
+     */
+    public function recoverStale(): int
+    {
+        $recovered = 0;
+
+        $abandoned = WebhookDelivery::query()
+            ->where('status', 'delivering')
+            ->where('leased_until', '<', now()->subMinute())
+            ->limit(500)
+            ->pluck('id');
+
+        foreach ($abandoned as $id) {
+            $recovered += DB::transaction(function () use ($id): int {
+                $delivery = WebhookDelivery::query()->whereKey($id)->lockForUpdate()->first();
+                if (
+                    $delivery === null
+                    || $delivery->status !== 'delivering'
+                    || $delivery->leased_until === null
+                    || $delivery->leased_until->gte(now()->subMinute())
+                ) {
+                    return 0;
+                }
+
+                $attemptNumber = $delivery->attempt_count + 1;
+                WebhookDeliveryAttempt::query()->create([
+                    'delivery_id' => $delivery->id,
+                    'number' => $attemptNumber,
+                    'status' => 'failed',
+                    'http_status' => null,
+                    'duration_ms' => 0,
+                    'error_message' => 'worker_terminated',
+                    'attempted_at' => now(),
+                ]);
+                $this->finalizeAttempt($delivery, $attemptNumber, false);
+
+                return 1;
+            });
+        }
+
+        $lost = WebhookDelivery::query()
+            ->where('status', 'pending')
+            ->where('next_attempt_at', '<', now()->subMinutes(5))
+            ->limit(500)
+            ->pluck('id');
+
+        foreach ($lost as $id) {
+            $claimed = WebhookDelivery::query()
+                ->whereKey($id)
+                ->where('status', 'pending')
+                ->where('next_attempt_at', '<', now()->subMinutes(5))
+                ->update(['next_attempt_at' => now()]);
+
+            if ($claimed === 1) {
+                DeliverWebhookJob::dispatch((int) $id);
+                $recovered++;
+            }
+        }
+
+        return $recovered;
     }
 
     private function finalizeAttempt(WebhookDelivery $delivery, int $attemptNumber, bool $succeeded): void

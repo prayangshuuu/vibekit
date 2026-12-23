@@ -27,6 +27,13 @@ return [
         ))),
     ],
 
+    // "clamav" scans uploads with clamd; "none" performs integrity and type checks only.
+    'malware_scan' => [
+        'driver' => env('MALWARE_SCAN_DRIVER', 'none'),
+        'host' => env('CLAMAV_HOST', 'clamav'),
+        'port' => (int) env('CLAMAV_PORT', 3310),
+    ],
+
     'api' => [
         'default_per_page' => 50,
         'max_per_page' => 100,

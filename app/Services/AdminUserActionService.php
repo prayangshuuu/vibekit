@@ -116,15 +116,15 @@ class AdminUserActionService
             return;
         }
 
-        $otherAdmins = User::query()
+        $otherAdmin = User::query()
             ->where('role', UserRole::Admin->value)
             ->where('status', 'active')
             ->whereNull('deleted_at')
             ->where('id', '!=', $locked->id)
             ->lockForUpdate()
-            ->count();
+            ->first(['id']);
 
-        if ($otherAdmins === 0) {
+        if ($otherAdmin === null) {
             throw new ApiException(409, 'last_admin_protected', 'Cannot suspend or demote the last active admin.');
         }
     }

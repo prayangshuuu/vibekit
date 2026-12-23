@@ -4,17 +4,23 @@ namespace App\Services;
 
 use App\Enums\UserRole;
 use App\Jobs\GenerateUserExportJob;
-use App\Jobs\PurgeDeletedAccountJob;
 use App\Models\AccountDeletion;
+use App\Models\AiConversationMessage;
 use App\Models\AiResponseCache;
 use App\Models\AiRun;
 use App\Models\AuditEvent;
 use App\Models\LegalAcceptance;
+use App\Models\OauthIdentity;
+use App\Models\Passkey;
+use App\Models\RecoveryCode;
+use App\Models\SignInEvent;
+use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\Upload;
 use App\Models\User;
 use App\Models\UserExport;
 use App\Models\UserNotification;
+use App\Models\UserTotpCredential;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\Api\ApiException;
@@ -179,8 +185,6 @@ class PrivacyService
             return $deletion;
         });
 
-        PurgeDeletedAccountJob::dispatch($deletion->id)->delay($deletion->purge_after);
-
         return $deletion;
     }
 
@@ -228,7 +232,7 @@ class PrivacyService
                 return;
             }
 
-            $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
+            $user = User::withTrashed()->whereKey($locked->user_id)->lockForUpdate()->first();
             if ($user === null) {
                 return;
             }
@@ -251,6 +255,31 @@ class PrivacyService
                 ->where('actor_id', $user->id)
                 ->update(['actor_ref' => 'redacted-user:'.$user->id]);
 
+            // Purge/anonymize secondary PII tables
+            AiConversationMessage::query()->where('user_id', $user->id)->delete();
+            AiRun::query()->where('user_id', $user->id)->update([
+                'input_text' => '[redacted]',
+                'result' => null,
+                'conversation_id' => null,
+            ]);
+            SupportTicket::query()->where('user_id', $user->id)->update([
+                'subject' => '[deleted]',
+            ]);
+            SupportMessage::query()->where('sender_id', $user->id)->update([
+                'body' => '[deleted]',
+            ]);
+            SignInEvent::query()->where('user_id', $user->id)->update([
+                'ip_address' => null,
+                'device' => null,
+                'browser' => null,
+            ]);
+            OauthIdentity::query()->where('user_id', $user->id)->delete();
+            WebhookEndpoint::query()->where('user_id', $user->id)->delete();
+            UserNotification::query()->where('user_id', $user->id)->delete();
+            UserTotpCredential::query()->where('user_id', $user->id)->delete();
+            RecoveryCode::query()->where('user_id', $user->id)->delete();
+            Passkey::query()->where('user_id', $user->id)->delete();
+
             $locked->forceFill([
                 'status' => 'purged',
                 'purged_at' => now(),
@@ -259,6 +288,7 @@ class PrivacyService
             $user->forceFill([
                 'name' => 'Deleted User',
                 'email' => "deleted-{$user->id}@deleted.invalid",
+                'email_normalized' => "deleted-{$user->id}@deleted.invalid",
                 'password' => null,
                 'status' => 'deletion_pending',
                 'deleted_at' => now(),

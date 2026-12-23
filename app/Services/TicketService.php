@@ -18,6 +18,7 @@ class TicketService
         private readonly RuntimeSettingsService $settings,
         private readonly NotificationService $notifications,
         private readonly AuditService $audit,
+        private readonly WebhookService $webhooks,
     ) {}
 
     /**
@@ -51,11 +52,18 @@ class TicketService
                 $message->uploads()->attach(array_map(fn (Upload $u): int => $u->id, $uploads));
             }
 
-            $this->recordDomainEvent('support.ticket_created', 'support_ticket', (string) $ticket->id, [
+            $domainEvent = $this->recordDomainEvent('support.ticket_created', 'support_ticket', (string) $ticket->id, [
                 'ticket_id' => $ticket->id,
                 'user_id' => $owner->id,
                 'priority' => $priority,
             ]);
+
+            $this->webhooks->enqueueForOwner($owner, 'ticket.created', [
+                'ticket_id' => $ticket->id,
+                'user_id' => $owner->id,
+                'subject' => $ticket->subject,
+                'priority' => $priority,
+            ], $domainEvent->id);
 
             $this->audit->record(
                 action: 'support.ticket.created',
@@ -99,11 +107,19 @@ class TicketService
             $ticket->forceFill(['last_reply_at' => now()])->save();
 
             if (! $isInternal) {
-                $this->recordDomainEvent('support.ticket_replied', 'support_ticket', (string) $ticket->id, [
+                $domainEvent = $this->recordDomainEvent('support.ticket_replied', 'support_ticket', (string) $ticket->id, [
                     'ticket_id' => $ticket->id,
                     'message_id' => $message->id,
                     'sender_id' => $actor->id,
                 ]);
+
+                if ($ticket->user !== null) {
+                    $this->webhooks->enqueueForOwner($ticket->user, 'ticket.replied', [
+                        'ticket_id' => $ticket->id,
+                        'message_id' => $message->id,
+                        'sender_id' => $actor->id,
+                    ], $domainEvent->id);
+                }
 
                 if ($actor->id !== $ticket->user_id && $ticket->user !== null) {
                     $this->notifications->notify(
@@ -133,10 +149,17 @@ class TicketService
                 'closed_at' => now(),
             ])->save();
 
-            $this->recordDomainEvent('support.ticket_closed', 'support_ticket', (string) $ticket->id, [
+            $domainEvent = $this->recordDomainEvent('support.ticket_closed', 'support_ticket', (string) $ticket->id, [
                 'ticket_id' => $ticket->id,
                 'closed_by' => $actor->id,
             ]);
+
+            if ($ticket->user !== null) {
+                $this->webhooks->enqueueForOwner($ticket->user, 'ticket.closed', [
+                    'ticket_id' => $ticket->id,
+                    'closed_by' => $actor->id,
+                ], $domainEvent->id);
+            }
 
             $this->audit->record(
                 action: 'support.ticket.closed',
@@ -150,7 +173,7 @@ class TicketService
         return $ticket->refresh();
     }
 
-    public function adminUpdate(User $admin, SupportTicket $ticket, ?string $status, ?string $priority, ?int $assignedAdminId): SupportTicket
+    public function adminUpdate(User $admin, SupportTicket $ticket, ?string $status, ?string $priority, ?int $assignedAdminId, bool $clearAssignee = false): SupportTicket
     {
         $updates = [];
 
@@ -163,7 +186,9 @@ class TicketService
             $updates['priority'] = $priority;
         }
 
-        if ($assignedAdminId !== null) {
+        if ($clearAssignee) {
+            $updates['assigned_admin_id'] = null;
+        } elseif ($assignedAdminId !== null) {
             $assignee = User::query()
                 ->whereKey($assignedAdminId)
                 ->where('role', UserRole::Admin->value)
@@ -230,9 +255,9 @@ class TicketService
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function recordDomainEvent(string $eventType, string $aggregateType, string $aggregateId, array $payload): void
+    private function recordDomainEvent(string $eventType, string $aggregateType, string $aggregateId, array $payload): DomainEvent
     {
-        DomainEvent::query()->create([
+        return DomainEvent::query()->create([
             'event_type' => $eventType,
             'aggregate_type' => $aggregateType,
             'aggregate_id' => $aggregateId,

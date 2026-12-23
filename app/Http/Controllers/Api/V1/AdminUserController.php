@@ -9,6 +9,7 @@ use App\Services\AdminUserActionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class AdminUserController extends Controller
 {
@@ -18,9 +19,11 @@ class AdminUserController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('email_normalized', 'like', '%'.mb_strtolower($search, 'UTF-8').'%')
-                    ->orWhere('name', 'ilike', '%'.$search.'%');
+            $escaped = addcslashes($search, '\\%_');
+            $operator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($escaped, $operator): void {
+                $q->where('email_normalized', 'like', '%'.mb_strtolower($escaped, 'UTF-8').'%')
+                    ->orWhere('name', $operator, '%'.$escaped.'%');
             });
         }
 
@@ -124,6 +127,11 @@ class AdminUserController extends Controller
                 'metadata' => $event->metadata,
                 'occurred_at' => Carbon::parse($event->occurred_at)->toIso8601String(),
             ], $items),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
         ]);
     }
 }

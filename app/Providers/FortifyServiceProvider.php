@@ -89,7 +89,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             $user = User::query()->where('email_normalized', $normalizedEmail)->first();
 
-            if (! $user instanceof User || $user->password === '' || ! $user->isActive()) {
+            if (! $user instanceof User || ! is_string($user->password) || $user->password === '' || ! $user->isActive()) {
                 $locked = $lockout->recordFailure($request, $normalizedEmail);
                 $signInEvents->record($request, $user, 'password', $locked ? 'locked' : 'failed', 'invalid_credentials');
 

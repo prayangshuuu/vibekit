@@ -29,7 +29,7 @@ class FaqController extends Controller
     {
         $q = $request->query('q');
         $category = $request->query('category');
-        $perPage = (int) $request->query('per_page', 20);
+        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
 
         $paginator = $faq->searchPublished(
             query: is_string($q) ? $q : null,

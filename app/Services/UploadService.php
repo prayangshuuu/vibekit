@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Contracts\MalwareScanner;
+use App\Jobs\ScanUploadJob;
 use App\Models\Upload;
 use App\Models\User;
 use App\Support\Api\ApiException;
@@ -83,7 +85,7 @@ class UploadService
         // In production, quarantine as pending until scanner completes; in local/testing, mark ready.
         $isProduction = app()->isProduction();
 
-        return Upload::query()->create([
+        $upload = Upload::query()->create([
             'owner_id' => $owner->id,
             'purpose' => $purpose,
             'disk' => $disk,
@@ -96,6 +98,67 @@ class UploadService
             'expires_at' => now()->addHours(24),
             'scan_completed_at' => $isProduction ? null : now(),
         ]);
+
+        if ($upload->status === 'pending') {
+            ScanUploadJob::dispatch($upload->id);
+        }
+
+        return $upload;
+    }
+
+    /**
+     * Verify a quarantined upload's integrity and transition it to ready (or failed/quarantined).
+     */
+    public function scanPendingUpload(Upload $upload): Upload
+    {
+        if ($upload->status !== 'pending') {
+            return $upload;
+        }
+
+        $disk = Storage::disk($upload->disk);
+        if (! $disk->exists($upload->object_key)) {
+            $upload->forceFill([
+                'status' => 'quarantined',
+                'scan_completed_at' => now(),
+            ])->save();
+
+            return $upload->refresh();
+        }
+
+        $bytes = $disk->get($upload->object_key);
+        $spec = self::PURPOSES[$upload->purpose] ?? null;
+
+        if (
+            ! is_string($bytes)
+            || $spec === null
+            || hash('sha256', $bytes) !== $upload->sha256
+            || ! in_array($this->detectMime($bytes), $spec['mimes'], true)
+            || ! $this->passesMalwareScan($bytes)
+        ) {
+            $upload->forceFill([
+                'status' => 'quarantined',
+                'scan_completed_at' => now(),
+            ])->save();
+
+            return $upload->refresh();
+        }
+
+        $upload->forceFill([
+            'status' => 'ready',
+            'scan_completed_at' => now(),
+        ])->save();
+
+        return $upload->refresh();
+    }
+
+    private function passesMalwareScan(string $bytes): bool
+    {
+        if (config('vibekit.malware_scan.driver') !== 'clamav') {
+            return true;
+        }
+
+        // A scanner failure throws, leaving the upload pending and inaccessible while the job retries.
+        return app(MalwareScanner::class)->isClean($bytes);
     }
 
     public function signedDownloadUrl(Upload $upload, int $minutes = 15): string

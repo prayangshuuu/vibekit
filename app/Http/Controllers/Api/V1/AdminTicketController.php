@@ -9,6 +9,7 @@ use App\Services\TicketService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class AdminTicketController extends Controller
 {
@@ -33,7 +34,9 @@ class AdminTicketController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         if ($search !== '') {
-            $query->where('subject', 'ilike', '%'.$search.'%');
+            $escaped = addcslashes($search, '\\%_');
+            $operator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where('subject', $operator, '%'.$escaped.'%');
         }
 
         $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
@@ -79,6 +82,7 @@ class AdminTicketController extends Controller
             status: isset($validated['status']) ? (string) $validated['status'] : null,
             priority: isset($validated['priority']) ? (string) $validated['priority'] : null,
             assignedAdminId: isset($validated['assigned_admin_id']) ? (int) $validated['assigned_admin_id'] : null,
+            clearAssignee: array_key_exists('assigned_admin_id', $validated) && $validated['assigned_admin_id'] === null,
         );
 
         return response()->json([

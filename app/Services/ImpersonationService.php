@@ -78,11 +78,18 @@ class ImpersonationService
             ->with(['admin', 'targetUser'])
             ->find((int) $sessionId);
 
-        if ($session === null || ! $session->isActive()) {
+        if (
+            $session === null
+            || ! $session->isActive()
+            || ! $session->admin instanceof User
+            || ! $session->admin->isAdmin()
+            || ! $session->targetUser instanceof User
+            || ! $session->targetUser->isActive()
+        ) {
             if ($session !== null && $session->ended_at === null) {
                 $session->forceFill([
                     'ended_at' => now(),
-                    'ended_reason' => 'expired',
+                    'ended_reason' => $session->isActive() ? 'invalid_actor' : 'expired',
                 ])->save();
             }
             $request->session()->forget(self::SESSION_KEY);

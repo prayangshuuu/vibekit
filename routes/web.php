@@ -28,14 +28,23 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login/otp', [EmailOtpController::class, 'show'])->name('login.otp');
-    Route::post('/login/otp', [EmailOtpController::class, 'issue'])->name('login.otp.issue');
-    Route::post('/login/otp/verify', [EmailOtpController::class, 'verify'])->name('login.otp.verify');
+    Route::post('/login/otp', [EmailOtpController::class, 'issue'])
+        ->middleware('throttle:auth-factor')
+        ->name('login.otp.issue');
+    Route::post('/login/otp/verify', [EmailOtpController::class, 'verify'])
+        ->middleware('throttle:auth-factor')
+        ->name('login.otp.verify');
 
     Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.login');
-    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store']);
+    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
+        ->middleware('throttle:auth-factor');
 
-    Route::post('/login/passkey/options', [PasskeyController::class, 'authenticationOptions'])->name('login.passkey.options');
-    Route::post('/login/passkey/verify', [PasskeyController::class, 'authenticate'])->name('login.passkey.verify');
+    Route::post('/login/passkey/options', [PasskeyController::class, 'authenticationOptions'])
+        ->middleware('throttle:auth-factor')
+        ->name('login.passkey.options');
+    Route::post('/login/passkey/verify', [PasskeyController::class, 'authenticate'])
+        ->middleware('throttle:auth-factor')
+        ->name('login.passkey.verify');
 
     Route::get('/oauth/{provider}/redirect', [OAuthController::class, 'redirect'])->name('oauth.redirect');
 });
@@ -60,9 +69,13 @@ Route::get('/legal/{slug}', [WebLegalController::class, 'show'])->where('slug', 
 
 Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group(function (): void {
     Route::get('/sudo', [SudoController::class, 'show'])->name('sudo.confirm');
-    Route::post('/sudo', [SudoController::class, 'store']);
-    Route::post('/sudo/passkey/options', [PasskeyController::class, 'authenticationOptions'])->name('sudo.passkey.options');
-    Route::post('/sudo/passkey/verify', [PasskeyController::class, 'sudoVerify'])->name('sudo.passkey.verify');
+    Route::post('/sudo', [SudoController::class, 'store'])->middleware('throttle:auth-factor');
+    Route::post('/sudo/passkey/options', [PasskeyController::class, 'authenticationOptions'])
+        ->middleware('throttle:auth-factor')
+        ->name('sudo.passkey.options');
+    Route::post('/sudo/passkey/verify', [PasskeyController::class, 'sudoVerify'])
+        ->middleware('throttle:auth-factor')
+        ->name('sudo.passkey.verify');
 
     Route::get('/security/mfa', [TotpController::class, 'show'])->name('security.mfa');
 
@@ -83,9 +96,13 @@ Route::middleware(['auth', 'verified', EnsureCurrentAuthRevision::class])->group
     Route::post('/impersonation/exit', [ImpersonationController::class, 'exit'])->name('impersonation.exit');
 
     Route::middleware([EnsureRole::class.':'.UserRole::User->value, EnsureLegalAccepted::class])->group(function (): void {
-        Route::get('/dashboard', function () {
-            return Inertia::render('dashboard');
-        })->name('dashboard');
+        Route::get('/dashboard', fn () => Inertia::render('dashboard'))->name('dashboard');
+        Route::get('/tickets', fn () => Inertia::render('tickets/index'))->name('tickets.index');
+        Route::get('/developer/tokens', fn () => Inertia::render('developer/tokens'))->name('developer.tokens');
+        Route::get('/developer/webhooks', fn () => Inertia::render('developer/webhooks'))->name('developer.webhooks');
+        Route::get('/referrals', fn () => Inertia::render('referrals/index'))->name('referrals.index');
+        Route::get('/ai', fn () => Inertia::render('ai/index'))->name('ai.index');
+        Route::get('/security/account', fn () => Inertia::render('security/account'))->name('security.account');
     });
 });
 

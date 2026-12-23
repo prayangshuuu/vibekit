@@ -60,12 +60,23 @@ class TwoFactorChallengeController extends Controller
         if (! $verified) {
             $signInEvents->record($request, $user, $method, 'failed', 'mfa_invalid');
 
+            $attempts = (int) $request->session()->get('login.attempts', 0) + 1;
+            $request->session()->put('login.attempts', $attempts);
+
+            if ($attempts >= 5) {
+                $request->session()->forget(['login.id', 'login.method', 'login.remember', 'login.expires_at', 'login.attempts']);
+
+                return redirect('/login')->withErrors([
+                    'email' => 'Too many invalid two-factor attempts. Please sign in again.',
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'code' => ['The provided two-factor authentication code is invalid.'],
             ]);
         }
 
-        $request->session()->forget(['login.id', 'login.method', 'login.remember', 'login.expires_at']);
+        $request->session()->forget(['login.id', 'login.method', 'login.remember', 'login.expires_at', 'login.attempts']);
         $request->session()->regenerate();
         Auth::guard('web')->login($user, $remember);
 

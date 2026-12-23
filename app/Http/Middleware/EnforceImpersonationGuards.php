@@ -6,6 +6,7 @@ use App\Services\ImpersonationService;
 use App\Support\Api\ApiException;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceImpersonationGuards
@@ -31,6 +32,10 @@ class EnforceImpersonationGuards
             }
 
             return $next($request);
+        }
+
+        if ($session->targetUser !== null) {
+            Auth::guard('web')->setUser($session->targetUser);
         }
 
         if ($request->is('api/v1/*')) {

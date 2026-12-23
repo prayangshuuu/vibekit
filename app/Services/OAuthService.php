@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\OauthIdentity;
 use App\Models\User;
 use App\Support\Api\ApiException;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -147,6 +148,8 @@ class OAuthService
             return $newUser;
         });
 
+        event(new Registered($user));
+
         return $this->pendingLogin->completeOrChallenge($request, $user, "oauth_{$provider}");
     }
 
@@ -242,7 +245,8 @@ class OAuthService
             return ($raw['email_verified'] ?? false) === true;
         }
 
-        // GitHub Socialite exposes email_verified when set or verified primary email
-        return ($raw['email_verified'] ?? true) === true;
+        // GitHub has no email_verified field. With the user:email scope, Socialite only
+        // returns the address GitHub lists as both primary and verified, or null.
+        return $provider === 'github' && is_string($user->getEmail()) && $user->getEmail() !== '';
     }
 }

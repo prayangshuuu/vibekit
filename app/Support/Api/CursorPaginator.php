@@ -5,6 +5,7 @@ namespace App\Support\Api;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 final class CursorPaginator
 {
@@ -66,6 +67,9 @@ final class CursorPaginator
             }
 
             $cursorSortVal = $cursorValues['s'];
+            if (is_string($cursorSortVal) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/', $cursorSortVal) === 1) {
+                $cursorSortVal = Carbon::parse($cursorSortVal)->format($workingQuery->getGrammar()->getDateFormat());
+            }
             $cursorId = (int) $cursorValues['id'];
             $operator = $direction === 'desc' ? '<' : '>';
 

@@ -15,6 +15,10 @@ class EnsureLegalAccepted
 
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->attributes->get('impersonation.session') !== null) {
+            return $next($request);
+        }
+
         $user = $request->user();
         if (! $user instanceof User) {
             return $next($request);
@@ -51,7 +55,8 @@ class EnsureLegalAccepted
 
         $path = trim($request->path(), '/');
 
-        return str_starts_with($path, 'legal')
+        return $path === 'legal'
+            || str_starts_with($path, 'legal/')
             || str_starts_with($path, 'api/v1/me/export')
             || str_starts_with($path, 'api/v1/me/delete');
     }

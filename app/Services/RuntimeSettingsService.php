@@ -270,18 +270,12 @@ class RuntimeSettingsService
             return $nextRevision;
         });
 
-        if (DB::transactionLevel() > 0) {
+        DB::afterCommit(function () use ($newRevision): void {
+            Cache::forever(self::CACHE_KEY_REVISION, $newRevision);
             Cache::forget(self::CACHE_KEY_SNAPSHOT.'.'.$newRevision);
             $this->inMemoryValues = null;
             $this->loadedRevision = null;
-        } else {
-            DB::afterCommit(function () use ($newRevision): void {
-                Cache::forever(self::CACHE_KEY_REVISION, $newRevision);
-                Cache::forget(self::CACHE_KEY_SNAPSHOT.'.'.$newRevision);
-                $this->inMemoryValues = null;
-                $this->loadedRevision = null;
-            });
-        }
+        });
 
         return $newRevision;
     }

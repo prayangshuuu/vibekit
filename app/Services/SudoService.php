@@ -31,7 +31,7 @@ class SudoService
 
     public function confirmWithPassword(Request $request, User $user, string $password, ?string $totpCode = null): void
     {
-        if ($user->password === '' || ! Hash::check($password, $user->password)) {
+        if (! is_string($user->password) || $user->password === '' || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages(['password' => ['The provided password is incorrect.']]);
         }
 

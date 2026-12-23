@@ -25,6 +25,7 @@ class ReferralService
         private readonly RuntimeSettingsService $settings,
         private readonly NotificationService $notifications,
         private readonly AuditService $audit,
+        private readonly WebhookService $webhooks,
     ) {}
 
     public function ensureEnabled(): void
@@ -188,7 +189,7 @@ class ReferralService
                 'qualified_at' => now(),
             ])->save();
 
-            DomainEvent::query()->create([
+            $domainEvent = DomainEvent::query()->create([
                 'event_type' => 'referral.qualified',
                 'aggregate_type' => 'referral_conversion',
                 'aggregate_id' => (string) $conversion->id,
@@ -200,6 +201,11 @@ class ReferralService
             ]);
 
             if ($conversion->referrer !== null) {
+                $this->webhooks->enqueueForOwner($conversion->referrer, 'referral.qualified', [
+                    'conversion_id' => $conversion->id,
+                    'status' => 'qualified',
+                ], $domainEvent->id);
+
                 $this->notifications->notify(
                     user: $conversion->referrer,
                     type: 'referral.qualified',
@@ -264,7 +270,7 @@ class ReferralService
                     'review_reason' => $reason,
                 ])->save();
 
-                DomainEvent::query()->create([
+                $domainEvent = DomainEvent::query()->create([
                     'event_type' => 'referral.rewarded',
                     'aggregate_type' => 'referral_conversion',
                     'aggregate_id' => (string) $locked->id,
@@ -274,6 +280,15 @@ class ReferralService
                     ],
                     'occurred_at' => now(),
                 ]);
+
+                if ($locked->referrer !== null) {
+                    $this->webhooks->enqueueForOwner($locked->referrer, 'referral.rewarded', [
+                        'conversion_id' => $locked->id,
+                        'status' => 'rewarded',
+                        'amount_cents' => $amountCents,
+                        'currency' => 'USD',
+                    ], $domainEvent->id);
+                }
             }
 
             $this->audit->record(

@@ -11,6 +11,13 @@ class DeliverWebhookJob implements ShouldQueue
 {
     use Queueable;
 
+    /**
+     * Retries are managed explicitly by WebhookService::finalizeAttempt().
+     */
+    public int $tries = 1;
+
+    public int $timeout = 30;
+
     public function __construct(public readonly int $deliveryId)
     {
         $this->afterCommit();

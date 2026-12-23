@@ -31,6 +31,12 @@ class TotpService
      */
     public function beginEnrollment(User $user): array
     {
+        if ($user->hasEnrolledTotp()) {
+            throw ValidationException::withMessages([
+                'code' => ['Two-factor authentication is already enabled. Disable it before enrolling a new authenticator.'],
+            ]);
+        }
+
         $google2fa = new Google2FA;
         $secret = $google2fa->generateSecretKey();
         $issuer = (string) config('app.name', 'vibekit');

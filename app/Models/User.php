@@ -11,9 +11,11 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -23,7 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /**
      * @var list<string>
@@ -145,8 +147,10 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      */
     public function revokeAllSessionsAndTokens(): void
     {
-        $this->increment('auth_revision');
-        $this->refresh();
+        $this->forceFill([
+            'auth_revision' => ((int) $this->auth_revision) + 1,
+            'remember_token' => Str::random(60),
+        ])->save();
 
         DB::table('sessions')->where('user_id', $this->id)->delete();
         $this->tokens()->delete();

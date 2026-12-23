@@ -145,7 +145,8 @@ class KbIngestionService
             });
 
             return $revision->refresh();
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             $revision->forceFill([
                 'status' => 'failed',
                 'error_code' => 'ingestion_failed',

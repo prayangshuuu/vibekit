@@ -41,7 +41,7 @@ Route::prefix('v1')
         Route::get('/faq/categories', [FaqController::class, 'categories'])->name('api.v1.faq.categories');
         Route::get('/faq', [FaqController::class, 'index'])->name('api.v1.faq.index');
 
-        Route::middleware('auth:sanctum')->group(function (): void {
+        Route::middleware(['auth:sanctum', EnsureCurrentAuthRevision::class])->group(function (): void {
             Route::get('/me', [MeController::class, 'show'])
                 ->middleware(RequireAbilityOrSession::class.':profile:read')
                 ->name('api.v1.me');

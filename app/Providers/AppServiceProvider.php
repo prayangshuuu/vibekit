@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\GeminiClientInterface;
+use App\Contracts\MalwareScanner;
 use App\Models\User;
+use App\Services\ClamAvScanner;
 use App\Services\GeminiHttpClient;
 use App\Services\ReferralService;
 use App\Services\RuntimeSettingsService;
@@ -35,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
         Scramble::ignoreDefaultRoutes();
         $this->app->singleton(RuntimeSettingsService::class);
         $this->app->bind(GeminiClientInterface::class, GeminiHttpClient::class);
+        $this->app->bind(MalwareScanner::class, fn (): ClamAvScanner => new ClamAvScanner(
+            (string) config('vibekit.malware_scan.host'),
+            (int) config('vibekit.malware_scan.port'),
+        ));
     }
 
     /**
@@ -71,6 +77,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by((string) $key);
         });
 
+        RateLimiter::for('auth-factor', function (Request $request): Limit {
+            $key = $request->ip().'|'.($request->user()?->getAuthIdentifier() ?? 'guest');
+
+            return Limit::perMinute(10)->by($key);
+        });
+
         Gate::define('viewApiDocs', function (?User $user = null): bool {
             if (! app()->isProduction()) {
                 return true;
@@ -87,6 +99,23 @@ class AppServiceProvider extends ServiceProvider
                 SecurityScheme::http('bearer', 'Sanctum scoped bearer token')
                     ->setDescription('Bearer token authentication or same-origin Sanctum session cookie (never both).')
             );
+
+            $publicPaths = [
+                '/v1/branding',
+                '/v1/legal',
+                '/v1/legal/{slug}',
+                '/v1/faq',
+                '/v1/faq/categories',
+            ];
+
+            foreach ($openApi->paths as $pathItem) {
+                $normalizedPath = '/'.ltrim($pathItem->path, '/');
+                if (in_array($normalizedPath, $publicPaths, true)) {
+                    foreach ($pathItem->operations as $operation) {
+                        $operation->security = [];
+                    }
+                }
+            }
 
             $errorDetailType = (new ObjectType)
                 ->addProperty('code', new StringType)

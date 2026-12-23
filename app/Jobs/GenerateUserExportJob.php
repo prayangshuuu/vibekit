@@ -11,6 +11,15 @@ class GenerateUserExportJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /**
+     * @var list<int>
+     */
+    public array $backoff = [10, 60, 300];
+
+    public int $timeout = 120;
+
     public function __construct(public readonly int $exportId)
     {
         $this->afterCommit();

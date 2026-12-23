@@ -84,20 +84,19 @@ class LegalService
      */
     public function currentPublishedBySlug(): Collection
     {
-        $documents = LegalDocument::query()->get();
+        $versions = LegalDocumentVersion::query()
+            ->with('document')
+            ->where('status', 'published')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get();
+
         $result = collect();
 
-        foreach ($documents as $doc) {
-            $latest = LegalDocumentVersion::query()
-                ->where('document_id', $doc->id)
-                ->where('status', 'published')
-                ->orderByDesc('published_at')
-                ->orderByDesc('id')
-                ->first();
-
-            if ($latest !== null) {
-                $latest->setRelation('document', $doc);
-                $result->put($doc->slug, $latest);
+        foreach ($versions as $version) {
+            $slug = $version->document?->slug;
+            if ($slug !== null && ! $result->has($slug)) {
+                $result->put($slug, $version);
             }
         }
 

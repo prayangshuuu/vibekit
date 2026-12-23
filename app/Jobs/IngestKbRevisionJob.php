@@ -11,6 +11,15 @@ class IngestKbRevisionJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /**
+     * @var list<int>
+     */
+    public array $backoff = [15, 60, 300];
+
+    public int $timeout = 180;
+
     public function __construct(
         public readonly int $revisionId,
         public readonly string $rawText,

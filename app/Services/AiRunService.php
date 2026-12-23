@@ -132,10 +132,17 @@ class AiRunService
 
     public function execute(AiRun $run): AiRun
     {
-        if (! in_array($run->status, ['queued', 'running'], true)) {
-            return $run;
+        $claimed = AiRun::query()
+            ->whereKey($run->id)
+            ->where('status', 'queued')
+            ->update(['status' => 'running']);
+
+        if ($claimed === 0) {
+            return $run->refresh();
         }
 
+        $run = $run->refresh();
+        $budgetDate = $run->created_at?->toDateString();
         $user = $run->user;
         $version = $run->promptVersion;
         if (
@@ -146,6 +153,10 @@ class AiRunService
             || $version->prompt === null
             || ! $version->prompt->enabled
         ) {
+            if ($user !== null) {
+                $this->reconcileBudget($user, $run->reserved_tokens, 0, $budgetDate);
+            }
+
             $run->forceFill([
                 'status' => 'failed',
                 'error_code' => 'unavailable',
@@ -156,6 +167,8 @@ class AiRunService
         }
 
         if ($run->deadline_at !== null && $run->deadline_at->isPast()) {
+            $this->reconcileBudget($user, $run->reserved_tokens, 0, $budgetDate);
+
             $run->forceFill([
                 'status' => 'failed',
                 'error_code' => 'deadline_exceeded',
@@ -165,7 +178,6 @@ class AiRunService
             return $run->refresh();
         }
 
-        $run->forceFill(['status' => 'running'])->save();
         $start = hrtime(true);
         $totalInputTokens = 0;
         $totalOutputTokens = 0;
@@ -219,7 +231,7 @@ class AiRunService
             $latencyMs = (int) round((hrtime(true) - $start) / 1_000_000);
 
             if ($decoded === null) {
-                $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens);
+                $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
                 $run->forceFill([
                     'status' => 'failed',
                     'error_code' => 'invalid_model_output',
@@ -232,7 +244,7 @@ class AiRunService
                 return $run->refresh();
             }
 
-            $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens);
+            $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
             $run->forceFill([
                 'status' => 'succeeded',
                 'result' => $decoded,
@@ -275,19 +287,63 @@ class AiRunService
             }
 
             return $run->refresh();
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
             $latencyMs = (int) round((hrtime(true) - $start) / 1_000_000);
-            $this->reconcileBudget($user, $run->reserved_tokens, $run->reserved_tokens);
+            $this->reconcileBudget($user, $run->reserved_tokens, $totalInputTokens + $totalOutputTokens, $budgetDate);
 
             $run->forceFill([
                 'status' => 'failed',
                 'error_code' => 'provider_error',
                 'result' => null,
+                'input_tokens' => $totalInputTokens,
+                'output_tokens' => $totalOutputTokens,
                 'latency_ms' => $latencyMs,
             ])->save();
 
             return $run->refresh();
         }
+    }
+
+    /**
+     * Fail an unfinished run and release its token reservation exactly once.
+     */
+    public function abandon(int $runId, string $errorCode): bool
+    {
+        return DB::transaction(function () use ($runId, $errorCode): bool {
+            $run = AiRun::query()->whereKey($runId)->lockForUpdate()->first();
+            if ($run === null || ! in_array($run->status, ['queued', 'running'], true)) {
+                return false;
+            }
+
+            $user = User::withTrashed()->find($run->user_id);
+            if ($user !== null) {
+                $this->reconcileBudget($user, $run->reserved_tokens, 0, $run->created_at?->toDateString());
+            }
+
+            $run->forceFill([
+                'status' => 'failed',
+                'error_code' => $errorCode,
+                'result' => null,
+            ])->save();
+
+            return true;
+        });
+    }
+
+    /**
+     * Fail runs whose worker died. The job timeout is 90 seconds, so any run still
+     * unfinished two minutes after its deadline can no longer be executing.
+     */
+    public function failStale(): int
+    {
+        return AiRun::query()
+            ->whereIn('status', ['queued', 'running'])
+            ->where('deadline_at', '<', now()->subMinutes(2))
+            ->limit(500)
+            ->pluck('id')
+            ->filter(fn ($id): bool => $this->abandon((int) $id, 'deadline_exceeded'))
+            ->count();
     }
 
     public function purgeCacheForUser(User $user): void
@@ -300,21 +356,21 @@ class AiRunService
         $today = now()->toDateString();
 
         foreach ([['global', self::DAILY_GLOBAL_CAP], ['user:'.$user->id, self::DAILY_USER_CAP]] as [$scope, $limit]) {
+            AiTokenBudget::query()->insertOrIgnore([
+                'scope' => $scope,
+                'budget_date' => $today,
+                'tokens_reserved' => 0,
+                'tokens_used' => 0,
+                'daily_limit' => $limit,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $budget = AiTokenBudget::query()
                 ->where('scope', $scope)
                 ->where('budget_date', $today)
                 ->lockForUpdate()
-                ->first();
-
-            if ($budget === null) {
-                $budget = AiTokenBudget::query()->create([
-                    'scope' => $scope,
-                    'budget_date' => $today,
-                    'tokens_reserved' => 0,
-                    'tokens_used' => 0,
-                    'daily_limit' => $limit,
-                ]);
-            }
+                ->firstOrFail();
 
             if (($budget->tokens_reserved + $budget->tokens_used + $tokens) > $budget->daily_limit) {
                 throw new ApiException(429, 'quota_exceeded', 'Daily AI token budget exceeded.', headers: ['Retry-After' => '3600']);
@@ -324,15 +380,15 @@ class AiRunService
         }
     }
 
-    public function reconcileBudget(User $user, int $reserved, int $actual): void
+    public function reconcileBudget(User $user, int $reserved, int $actual, ?string $budgetDate = null): void
     {
-        $today = now()->toDateString();
+        $targetDate = $budgetDate ?? now()->toDateString();
 
-        DB::transaction(function () use ($user, $today, $reserved, $actual): void {
+        DB::transaction(function () use ($user, $targetDate, $reserved, $actual): void {
             foreach (['global', 'user:'.$user->id] as $scope) {
                 $budget = AiTokenBudget::query()
                     ->where('scope', $scope)
-                    ->where('budget_date', $today)
+                    ->where('budget_date', $targetDate)
                     ->lockForUpdate()
                     ->first();
 
@@ -422,11 +478,12 @@ class AiRunService
      */
     private function buildDelimitedPromptInput(string $inputText, array $history, array $context): string
     {
+        $escapeTags = static fn (string $text): string => str_replace(['<', '>'], ['&lt;', '&gt;'], $text);
         $parts = [];
 
         if ($context !== []) {
             $ctxText = array_map(
-                static fn (array $c): string => "[{$c['title']}]\n{$c['content']}",
+                static fn (array $c): string => '['.$escapeTags($c['title'])."]\n".$escapeTags($c['content']),
                 $context,
             );
             $parts[] = "<retrieved_context>\n".implode("\n---\n", $ctxText)."\n</retrieved_context>";
@@ -434,13 +491,13 @@ class AiRunService
 
         if ($history !== []) {
             $histText = array_map(
-                static fn (array $h): string => "{$h['role']}: {$h['content']}",
+                static fn (array $h): string => "{$h['role']}: ".$escapeTags($h['content']),
                 $history,
             );
             $parts[] = "<conversation_history>\n".implode("\n", $histText)."\n</conversation_history>";
         }
 
-        $parts[] = "<user_input>\n{$inputText}\n</user_input>";
+        $parts[] = "<user_input>\n".$escapeTags($inputText)."\n</user_input>";
 
         return implode("\n\n", $parts);
     }
