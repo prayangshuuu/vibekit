@@ -18,3 +18,4 @@ Production-ready Laravel 12 boilerplate with account security, administration, a
 - [REST API specification](docs/API_SPEC.md)
 - [Database schema](docs/SCHEMA_SPEC.md)
 - [Architecture decisions](docs/ADR/README.md)
+- [Deployment & release runbook](docs/DEPLOYMENT.md) (`./bin/release-smoke`)
