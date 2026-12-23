@@ -4,6 +4,15 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# Beginners often have a GitHub login but no Git identity. The noreply address keeps their email private.
+if { [ -z "$(git config user.name)" ] || [ -z "$(git config user.email)" ]; } && command -v gh >/dev/null; then
+    if GITHUB_USER="$(gh api user --jq '[.id, .login, (.name // .login)] | @tsv' 2>/dev/null)"; then
+        IFS=$'\t' read -r ID LOGIN FULL_NAME <<<"$GITHUB_USER"
+        [ -n "$(git config user.name)" ] || git config user.name "$FULL_NAME"
+        [ -n "$(git config user.email)" ] || git config user.email "$ID+$LOGIN@users.noreply.github.com"
+    fi
+fi
+
 [ -n "$(git config user.name)" ] && [ -n "$(git config user.email)" ] || {
     echo "Error: set your name and email first: git config --global user.name \"...\" and user.email \"...\"" >&2
     exit 1

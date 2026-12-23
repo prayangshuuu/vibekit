@@ -17,9 +17,39 @@ export VIBEKIT_URL="$WORK/vibekit.git"
 GET="$SOURCE/.agents/skills/vibekit/scripts/get-vibekit.sh"
 
 cd "$WORK"
+bash "$SOURCE/.agents/skills/vibekit/scripts/doctor.sh" >/dev/null || fail "the computer check failed"
 [ "$(bash "$GET" 'App' | tail -1)" = "$(pwd -P)/app" ] || [ -d app ] || fail "the template was not cloned"
 bash "$GET" 'App' 2>/dev/null && fail "an existing folder was reused"
 VIBEKIT_URL="$WORK/missing.git" bash "$GET" 'Other' 2>/dev/null && fail "it went on without the template"
+[ "$(bash "$GET" 'Named App' 'my-repo' | tail -1 | xargs basename)" = my-repo ] || fail "the repo name was not used for the folder"
+
+# The folder the user is in becomes the app: an empty one, one with only agent files, or their own empty repository.
+for kind in empty agent-files own-repo; do
+    mkdir "$WORK/$kind"
+    cd "$WORK/$kind"
+    if [ $kind = agent-files ]; then
+        mkdir -p .agents/skills/vibekit .claude/skills
+        ln -s ../../.agents/skills/vibekit .claude/skills/vibekit
+        echo old >.agents/skills/vibekit/SKILL.md
+        echo '{}' >.claude/settings.json
+    elif [ $kind = own-repo ]; then
+        git init -q --bare "$WORK/own.git"
+        git init -q
+        git remote add origin "$WORK/own.git"
+    fi
+    [ "$(bash "$GET" 'App' my-app | tail -1 | xargs basename)" = $kind ] && [ -f config/vibekit.php ] || fail "the folder \"$kind\" was not used"
+    [ -z "$(git status --porcelain)" ] || { git status --short; fail "the folder \"$kind\" is not clean"; }
+    [ "$(bash "$GET" 'App' my-app | tail -1 | xargs basename)" = $kind ] || fail "running it again in \"$kind\" made another folder"
+done
+[ -f ../agent-files/.claude/settings.json ] || fail "the settings of the agent are gone"
+[ "$(git remote get-url origin)" = "$WORK/own.git" ] || fail "the user's own repository was replaced"
+mkdir "$WORK/notes"
+cd "$WORK/notes"
+echo mine >homework.txt
+bash "$GET" 'App' my-app >/dev/null
+[ -d my-app/app ] && [ "$(ls)" = $'homework.txt\nmy-app' ] || fail "a folder with other files was used"
+cd "$WORK"
+
 cd app
 git remote set-url origin https://github.com/prayangshuuu/vibekit.git
 git config user.name 'Ada Example'
@@ -37,19 +67,35 @@ bash "$GET" 'Third App' >/dev/null
 git checkout -q README.md
 
 bash $S/fresh-history.sh --yes 2>/dev/null && fail "the history was reset before renaming"
-for name in 'Vibekit 2' 'Test' '3D' 'a/b' 'Queue'; do
+for name in 'Vibekit 2' '"$`'; do
     bash $S/rename.sh "$name" 2>/dev/null && fail "the name \"$name\" was accepted"
 done
 [ -z "$(git status --porcelain)" ] || fail "a refused name changed files"
 
+# Names in other languages, and names that clash with the project, get a safe short name.
+slug_of() {
+    git clone -q . "$WORK/named"
+    (cd "$WORK/named" && git config user.name Ada && PATH="$WORK/no-composer:$PATH" bash $S/rename.sh "$@" >/dev/null && sed -n '1s/^name: "\(.*\)"$/\1/p' compose.yaml && grep '^APP_NAME=' .env.example)
+    rm -rf "$WORK/named"
+}
+mkdir "$WORK/no-composer"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/no-composer/composer"
+chmod +x "$WORK/no-composer/composer"
+[ "$(slug_of 'Test')" = $'testapp\nAPP_NAME="Test"' ] || fail "the name Test does not work"
+[ "$(slug_of '3D')" = $'app3d\nAPP_NAME="3D"' ] || fail "the name 3D does not work"
+[ "$(slug_of 'Queue')" = $'queueapp\nAPP_NAME="Queue"' ] || fail "the name Queue does not work"
+[ "$(slug_of 'বিড়াল ডায়েরি' 'cat-diary')" = $'catdiary\nAPP_NAME="বিড়াল ডায়েরি"' ] || fail "a name in another language does not work"
+
 bash $S/only-me.sh
-bash $S/rename.sh 'Recipe Box'
+bash $S/rename.sh 'Recipe Box' recipe-box
+grep -qx 'name: "recipebox"' compose.yaml || fail "Docker would name the containers after the folder"
 ! git grep -Iil vibekit -- ':!.agents' ':!.claude' ':!.gitignore' || fail "the old name is left"
 [ -z "$(git ls-files --others --cached | grep -i vibekit | grep -vE '^\.(agents|claude)/')" ] || fail "a file still has the old name"
 ! git grep -Iil prayangshu -- ':!.agents' ':!.claude' ':!LICENSE' || fail "the template's author is still named"
 grep -qx 'APP_NAME="Recipe Box"' .env.example || fail "the app name is not set"
 grep -q "config('recipebox\." app/Services/BrandingService.php && [ -f config/recipebox.php ] || fail "the config is not renamed"
 grep -q 'Ada Example' LICENSE && grep -q 'Prayangshu' LICENSE || fail "the license notices are wrong"
+! grep -q 'Starting a new app\|skill below' AGENTS.md && grep -q 'Execute prompt' AGENTS.md && grep -q '^## Laravel Boost' AGENTS.md || fail "AGENTS.md is not ready for the new app"
 git ls-files -z '*.php' | xargs -0 -n 40 -P 4 php -l >/dev/null || fail "a PHP file is broken"
 
 git add -A
@@ -65,6 +111,30 @@ bash $S/fresh-history.sh --yes
 [ "$(git log --format='%at' | sort -n | head -1)" -ge "$STARTED" ] || fail "a commit has an old date"
 [ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
 [ -z "$(git remote)" ] || fail "the vibekit remote is still there"
+
+# A fake GitHub on which "recipe-box" is taken.
+mkdir "$WORK/bin"
+cat >"$WORK/bin/gh" <<'GH'
+#!/bin/bash
+case "$1 $2" in
+    'auth status') [ -z "${NO_LOGIN:-}" ] ;;
+    'api user') echo ada ;;
+    'repo view') [ "$3" = ada/recipe-box ] ;;
+    'repo create')
+        [[ " $* " == *' --private '* ]] || exit 1
+        git init -q --bare "$HUB/$(basename "$3").git"
+        git remote add origin "$HUB/$(basename "$3").git"
+        ;;
+esac
+GH
+chmod +x "$WORK/bin/gh"
+export HUB="$WORK/hub"
+NO_LOGIN=1 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null && [ -z "$(git remote)" ] || fail "it did not go on without GitHub"
+PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null
+[ "$(git -C "$HUB/recipe-box-app.git" rev-parse main)" = "$(git rev-parse HEAD)" ] || fail "the app was not saved on GitHub"
+git remote set-url origin https://github.com/prayangshuuu/vibekit.git
+PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box 2>/dev/null && fail "it pushed to vibekit"
+
 git clone -q "$WORK"/app-before-*.bundle "$WORK/restored" 2>/dev/null || fail "the backup cannot be restored"
 git -C "$WORK/restored" cat-file -e "$(git -C "$SOURCE" rev-parse HEAD)" || fail "the backup misses the old history"
 
