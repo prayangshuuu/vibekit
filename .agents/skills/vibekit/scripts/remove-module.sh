@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Permanently deletes modules that the app does not need, and lists every line elsewhere that still mentions them.
+# Permanently deletes modules of the template that the finished app does not use, and lists every line elsewhere that
+# still mentions them. It never deletes files that were built for the app.
 # Usage: remove-module.sh tickets referrals ...          deletes the files of these modules, then lists the traces
 #        remove-module.sh --check tickets referrals ...  only lists the traces, and fails while there are any
 set -euo pipefail
@@ -62,18 +63,28 @@ define() {
 for module in "$@"; do define "$module"; done
 
 if ! $CHECK; then
+    # The last commit that fresh-history.sh made holds the files of the template.
+    TEMPLATE="$(git log --format=%H --grep='^docs: add the documentation$' | tail -1)"
+    [ -n "$TEMPLATE" ] || { echo "Error: cannot tell the files of the template from yours, because the commit \"docs: add the documentation\" is missing. Delete the files by hand." >&2; exit 1; }
     [ -z "$(git status --porcelain)" ] || { echo "Error: commit your changes first, so that this can be undone." >&2; exit 1; }
     for module in "$@"; do
         define "$module"
-        git ls-files -- app config database resources routes tests e2e | grep -E "$FILES" | while IFS= read -r file; do
+        git ls-files -- app config database resources routes tests e2e | { grep -E "$FILES" || true; } | while IFS= read -r file; do
+            if ! git cat-file -e "$TEMPLATE:$file" 2>/dev/null; then
+                echo "kept $file, because it was built for this app"
+                continue
+            fi
+            CHANGED=''
+            git diff --quiet "$TEMPLATE" HEAD -- "$file" || CHANGED=' (it was changed for this app, so check what is lost)'
             git rm -q -- "$file"
-            echo "deleted $file"
+            echo "deleted $file$CHANGED"
         done
     done
 
     # Tickets, referrals and webhooks share the table domain_events, which the tickets migration creates.
     USED=false
     for service in Ticket Referral Webhook; do [ ! -f "app/Services/${service}Service.php" ] || USED=true; done
+    ! git grep -q DomainEvent -- app ':!app/Models/DomainEvent.php' || USED=true
     if ! $USED; then
         git rm -q --ignore-unmatch -- app/Models/DomainEvent.php 'database/migrations/*_create_domain_events_table.php'
     elif ! grep -rq "create('domain_events'" database/migrations; then
