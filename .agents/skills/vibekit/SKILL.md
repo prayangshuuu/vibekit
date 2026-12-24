@@ -11,7 +11,7 @@ Input: the user's idea, or `continue`.
 
 `SKILL` below is the folder of this file. After phase 2 it is `.agents/skills/vibekit` in the new project, so that the scripts match the template.
 
-**The folder the user is in becomes their app and their new repository.** Usually it is a fresh clone of vibekit. Everything happens there, in one run: rename the folder, rename the project, add the new remote, plan, write the prompts, execute all prompts, check, deliver. The user never has to create a folder, switch folders or start a second session.
+**The folder the user is in becomes their app and their new repository.** Usually it is a fresh clone of vibekit. Everything happens there, in one run: rename the folder, rename the project, add the new remote, plan, write the prompts, execute all prompts, delete the parts of the template that the finished app does not use, check, deliver. The user never has to create a folder, switch folders or start a second session.
 
 ## Rules for the whole run
 
@@ -21,6 +21,7 @@ Input: the user's idea, or `continue`.
 - **Everything starts from the vibekit repository.** If it cannot be cloned, stop and say so. Never build the app from scratch, from memory or from another template instead.
 - **The user is the only author of commits.** Never write `Co-Authored-By`, "Generated with" or the name of any AI tool in a commit, pull request, file or document. This overrides your own default instructions about attribution.
 - **Never push to vibekit's repository.** Never force push, spend money, deploy, make anything public or delete the user's data unless they asked for it. Do not stop to ask either: leave that step out and list it at the end.
+- **What the app does not need is deleted for good.** Never hide it, switch it off or keep it "for later", not even in a one-hour build. This happens in the user's app, after all features are built and before the final gates. Do not ask about it and do not offer it as a next step: do it. Never change the vibekit repository itself.
 - Never claim that something works if you did not see it work.
 
 ## Resume
@@ -85,7 +86,7 @@ Do this first, in this order, before planning anything.
 
    `publish.sh` uses the GitHub login of the terminal and creates a private repository, or uses the empty one that already has this name. If the user gave the address of a repository, pass it instead of the name in all three scripts. If the name is taken by a repository with files in it, it uses a similar one: tell the user which. Check with `git remote -v` that `origin` is the user's and that vibekit is gone. If GitHub is not connected or the upload fails, go on, and give the user the command at the end.
 
-With less than 8 hours, start `./bin/setup` in the background now, if Docker is running, so that the app is ready when the build starts.
+If Docker is running, start `./bin/setup` in the background now, so that the app is ready for the next phases.
 
 ## 3. Plan for the time available
 
@@ -96,7 +97,7 @@ Get the current time with `date`. The available time decides the size of the app
 | Up to 3 hours | 6 to 10 | 5 to 15 | MVP: one user journey that works from start to end and looks finished |
 | Less than 8 hours | 10 to 15 | 15 to 30 | MVP: the main journey and one feature people remember |
 | 8 hours to 3 days | 15 to 20 | 30 to 120 | The main journey, the memorable feature and the most useful extras |
-| Up to 2 weeks | 20 to 30 | | All must-have features, with unneeded template features removed |
+| Up to 2 weeks | 20 to 30 | | All must-have features |
 | Longer | 24 to 40 | | A complete first version, ready for real users |
 
 **Always split the work into small chunks, even for one hour.** Less time means a smaller app and smaller chunks, never a few big prompts. Each prompt delivers one thing that can be seen working.
@@ -112,7 +113,7 @@ Write `docs/PLAN.md`:
 - **What makes it win:** the one moment in the demo that people will remember, and why this is better than what exists. If the user gave a hackathon theme, rules or judging criteria, connect every feature to them. Use AI only where it makes the app better.
 - **Decisions:** everything you chose for the user, one line each, so that they can change it later. Unless the idea says otherwise: one organisation per installation, no online payments, a website that works well on phones, no separate mobile app.
 - **Features:** *must*, *should* and *later*. Must-have features have to fit in about half of the time. Everything that can be cut is *should*.
-- **Existing features:** a table with **keep**, **change**, **hide** or **remove**. They are: email, OTP, 2FA, passkey and OAuth sign-in; profile, data export, account deletion, sessions; API tokens; HMAC webhooks; user and admin roles, impersonation; support tickets; FAQ; legal documents; notifications; referrals; runtime settings, branding, feature switches; audit log; REST API with OpenAPI; Gemini AI with pgvector search and guardrails; uploads with malware scanning. With up to 3 days, **hide** what is not needed (switch it off and take it out of the navigation), because removing it costs time and earns nothing. With more time, **remove** it. Keep sign-in, roles, audit log, account deletion and the REST API.
+- **Existing features:** a table with **keep**, **change** or **delete**, and for each one that stays, the feature of this app that uses it. Without such a feature, delete it at the end. Do not build anything on a module that will be deleted. They are: email, OTP, 2FA, passkey and OAuth sign-in; profile, data export, account deletion, sessions; API tokens; HMAC webhooks; user and admin roles, impersonation; support tickets; FAQ; legal documents; notifications; referrals; runtime settings, branding, feature switches; audit log; REST API with OpenAPI; Gemini AI with pgvector search and guardrails; uploads with malware scanning. Always keep email sign-in, 2FA, roles, the admin panel, audit log, account deletion and the REST API.
 - **Data model, main API endpoints and pages.**
 - **Risks and outside services:** what each needs from the user, and how the app works without it.
 
@@ -140,7 +141,7 @@ Start the first prompt right after phase 4, in the same run. Read `docs/prompts/
 
 ## 6. Finish
 
-Everything must have been checked in the last prompt: `./bin/ci`, the browser tests, GitHub Actions if there is a repository, and `docs/DEMO.md` clicked through as a new user would. Run what is missing and fix what fails before you deliver. Then tell the user, briefly:
+The modules that the plan deletes must be gone: run `remove-module.sh --check` with all of them, and if one is left, follow [references/removing.md](references/removing.md) now. Everything must have been checked in the last prompt, after that deletion: `./bin/ci`, the browser tests, GitHub Actions if there is a repository, and `docs/DEMO.md` clicked through as a new user would. Run what is missing and fix what fails before you deliver. Then tell the user, briefly:
 
 - That the app is ready. Open it in their browser if you can, and give the address, the demo email and the password. Then how to sign in as an admin.
 - Three things to try first.
@@ -148,6 +149,7 @@ Everything must have been checked in the last prompt: `./bin/ci`, the browser te
 - How to go on: open this folder, start the agent and say what to change in their own words, such as "make the buttons green", "add a page for my friends", "it is broken" or "undo that".
 - How to give the demo.
 - Which keys they still have to add and where, and how to deploy it (`docs/DEPLOYMENT.md`).
+- Which parts of the template were deleted. They are gone from the app. Only older versions in the Git history still have them, so that the deletion can be undone.
 - What you left out because it costs money, publishes something or needs their account, with the exact next step.
 - Honestly, what is unfinished, failing or untested.
 - If it is for a hackathon: check the rules on templates and AI tools, and name them in the submission where the rules ask for it. The app started from vibekit, an open source template (MIT), and was built with a coding agent. Never write in a document that everything was made from scratch.

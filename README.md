@@ -143,7 +143,7 @@ The time decides how much gets built:
 | Up to 3 hours | An MVP: one user journey that works from start to end and looks finished |
 | Less than 8 hours | An MVP with one feature people remember |
 | 8 hours to 3 days | The main journey, the memorable feature and the most useful extras |
-| Up to 2 weeks | All must-have features, without the parts of vibekit you do not need |
+| Up to 2 weeks | All must-have features |
 | Longer | A complete first version, ready for real users |
 
 Even a one-hour build is split into small prompts, so there is always something working to show.
@@ -156,7 +156,8 @@ You don't have to do anything else. In the same folder and without more question
 2. replaces the vibekit remote with your own private GitHub repository, if you are signed in,
 3. writes the plan, the documents and many small build prompts,
 4. executes all prompts, one after the other, and looks at each part working,
-5. runs all tests and quality checks before it delivers.
+5. permanently deletes every part of vibekit that your finished app does not use: code, pages, tables, tests and documents,
+6. runs all tests and quality checks before it delivers.
 
 It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, open your app's folder, start your agent and type one line, with the number of prompts it told you:
 
@@ -252,7 +253,6 @@ For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
 - Delete the previous commits and commit everything again under my name with the current time.
-- Hide or remove the features that the plan does not need.
 ```
 
 </details>
@@ -273,6 +273,7 @@ Rules for the prompts:
 - With less than 8 hours, build an MVP and run ./bin/ci, the browser tests and GitHub Actions in the last prompt. With more time, also run ./bin/ci before every push.
 - Update the documentation after each prompt.
 - Never start prompt 2 before prompt 1 is finished.
+- The prompt before the last one permanently deletes the features of the boilerplate that the finished app does not use. Follow .agents/skills/vibekit/references/removing.md. No traces may be left.
 ```
 
 </details>
