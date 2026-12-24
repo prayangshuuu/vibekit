@@ -143,7 +143,7 @@ The time decides how much gets built:
 | Up to 3 hours | An MVP: one user journey that works from start to end and looks finished |
 | Less than 8 hours | An MVP with one feature people remember |
 | 8 hours to 3 days | The main journey, the memorable feature and the most useful extras |
-| Up to 2 weeks | All must-have features, without the parts of vibekit you do not need |
+| Up to 2 weeks | All must-have features |
 | Longer | A complete first version, ready for real users |
 
 Even a one-hour build is split into small prompts, so there is always something working to show.
@@ -154,9 +154,10 @@ You don't have to do anything else. In the same folder and without more question
 
 1. renames the folder from `vibekit` to your repo name, and then the whole project to your app,
 2. replaces the vibekit remote with your own private GitHub repository, if you are signed in,
-3. writes the plan, the documents and many small build prompts,
-4. executes all prompts, one after the other, and looks at each part working,
-5. runs all tests and quality checks before it delivers.
+3. makes a plan and permanently deletes every part of vibekit that your app does not need, from the code, the database, the documents and the Git history,
+4. writes the documents and many small build prompts,
+5. executes all prompts, one after the other, and looks at each part working,
+6. runs all tests and quality checks before it delivers.
 
 It watches the clock and cuts the least important features first if time runs short. Keep the computer on and Docker Desktop open. If it is ever interrupted, open your app's folder, start your agent and type one line, with the number of prompts it told you:
 
@@ -247,12 +248,12 @@ You are a senior software engineer. Check docs/PLAN.md. Are we missing any must-
 <summary><strong>4. Make it yours</strong></summary>
 
 ```text
-For the app in docs/PLAN.md, follow step 3 of phase 2 in .agents/skills/vibekit/SKILL.md, then "The first prompts" in .agents/skills/vibekit/references/prompts.md:
+For the app in docs/PLAN.md, follow step 3 of phase 2 and then phase 4 in .agents/skills/vibekit/SKILL.md, then "The first prompts" in .agents/skills/vibekit/references/prompts.md:
 
 - Rename the whole project, including package names, so that vibekit does not show anywhere.
 - Make me the only author. Configure Claude and Codex to never add an agent as co-author.
 - Delete the previous commits and commit everything again under my name with the current time.
-- Hide or remove the features that the plan does not need.
+- Permanently delete the features that the plan does not need, before the previous commits are deleted. Follow .agents/skills/vibekit/references/removing.md. No traces may be left.
 ```
 
 </details>

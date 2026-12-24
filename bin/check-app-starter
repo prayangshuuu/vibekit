@@ -114,16 +114,6 @@ git add -A
 git commit -q -m "feat: rename" -m "Co-Authored-By: Claude <noreply@anthropic.com>" -m "Generated with [Claude Code](https://claude.com/claude-code)"
 [ "$(git log -1 --format=%B | grep -ciE 'claude|co-authored')" -eq 0 ] || fail "an agent is in the commit message"
 
-KEPT="$(git ls-files | grep -vE '^(\.agents|\.claude)/|^\.mcp\.json$|^(AGENTS|CLAUDE)\.md$|^docs/FIRST_FEATURE\.md$')"
-bash $S/fresh-history.sh --yes
-[ "$(git ls-files)" = "$KEPT" ] || { diff <(echo "$KEPT") <(git ls-files) || true; fail "files were lost or added"; }
-[ -z "$(git status --porcelain)" ] || fail "the working tree is not clean"
-[ -f AGENTS.md ] && [ -f $S/rename.sh ] || fail "local agent files were deleted"
-[ "$(git log --format='%an %cn' | sort -u)" = 'Ada Example Ada Example' ] || fail "someone else is in the history"
-[ "$(git log --format='%at' | sort -n | head -1)" -ge "$STARTED" ] || fail "a commit has an old date"
-[ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
-[ -z "$(git remote)" ] || fail "the vibekit remote is still there"
-
 # A fake GitHub on which "recipe-box" is taken and "made-before" is empty.
 mkdir "$WORK/bin"
 cat >"$WORK/bin/gh" <<'GH'
@@ -148,6 +138,41 @@ git clone -q --bare "$WORK/vibekit.git" "$HUB/recipe-box.git"
 git init -q --bare "$HUB/made-before.git"
 git config --global url."$HUB/".insteadOf https://github.com/ada/
 TAKEN="$(git -C "$HUB/recipe-box.git" rev-parse main)"
+
+# The user's remote replaces vibekit early, but nothing is uploaded while the template's history is there.
+PATH="$WORK/bin:$PATH" bash $S/publish.sh --remote-only early-bird >/dev/null
+[ "$(git config remote.origin.url)" = https://github.com/ada/early-bird.git ] || fail "the vibekit remote was not replaced"
+PATH="$WORK/bin:$PATH" bash $S/publish.sh early-bird 2>/dev/null && fail "it uploaded the template's history"
+[ -z "$(git -C "$HUB/early-bird.git" for-each-ref)" ] || fail "something was uploaded too early"
+git remote set-url origin https://github.com/prayangshuuu/vibekit.git
+
+# Deleted modules leave no files, and a table that other modules need stays.
+(cd "$SOURCE" && bash $S/remove-module.sh tickets >/dev/null 2>&1) && fail "it deleted modules of the template itself"
+for module in $(sed -n "s/^MODULES='\(.*\)'$/\1/p" $S/remove-module.sh); do
+    bash $S/remove-module.sh "$module" >"$WORK/removed"
+    grep -q '^deleted app/' "$WORK/removed" && grep -q '^deleted tests/\|^deleted resources/' "$WORK/removed" || [ "$module" = impersonation ] || fail "the files of $module were not found"
+    git reset -q --hard
+done
+bash $S/remove-module.sh tickets >/dev/null
+grep -rq "create('domain_events'" database/migrations && [ -f app/Models/DomainEvent.php ] || fail "webhooks lost a table they need"
+bash $S/remove-module.sh --check tickets >/dev/null && fail "the traces of tickets were not found"
+git commit -q -m "chore: remove tickets"
+bash $S/remove-module.sh referrals webhooks >/dev/null
+! grep -rq domain_events database/migrations app/Models || fail "a table that nobody uses was kept"
+php -l database/migrations/2026_12_22_233000_create_notifications_tables.php >/dev/null
+git commit -q -m "chore: remove referrals and webhooks"
+
+KEPT="$(git ls-files | grep -vE '^(\.agents|\.claude)/|^\.mcp\.json$|^(AGENTS|CLAUDE)\.md$|^docs/FIRST_FEATURE\.md$')"
+bash $S/fresh-history.sh --yes
+[ "$(git ls-files)" = "$KEPT" ] || { diff <(echo "$KEPT") <(git ls-files) || true; fail "files were lost or added"; }
+[ -z "$(git status --porcelain)" ] || fail "the working tree is not clean"
+[ -f AGENTS.md ] && [ -f $S/rename.sh ] || fail "local agent files were deleted"
+[ "$(git log --format='%an %cn' | sort -u)" = 'Ada Example Ada Example' ] || fail "someone else is in the history"
+[ "$(git log --format='%at' | sort -n | head -1)" -ge "$STARTED" ] || fail "a commit has an old date"
+[ -z "$(git log --all --oneline -- '*Ticket*' '*Referral*' '*Webhook*')" ] || fail "deleted modules are still in the history"
+[ "$(git for-each-ref --format='%(refname)')" = refs/heads/main ] || fail "old branches or tags are left"
+[ -z "$(git remote)" ] || fail "the vibekit remote is still there"
+
 NO_LOGIN=1 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null && [ -z "$(git remote)" ] || fail "it did not go on without GitHub"
 PATH="$WORK/bin:$PATH" bash $S/publish.sh recipe-box >/dev/null
 [ "$(git -C "$HUB/recipe-box-app.git" rev-parse main)" = "$(git rev-parse HEAD)" ] || fail "the app was not saved on GitHub"

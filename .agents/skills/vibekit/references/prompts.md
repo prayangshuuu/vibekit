@@ -43,7 +43,7 @@ The app must run after every prompt, and the main user journey must work from st
 2. Run `composer validate --strict` in the web container. If the lock file is out of date, run `composer update --lock`, because the package name changed.
 3. Give the app its own look: colors, tagline in the branding config, landing page, and `public/logo.svg` with a simple mark. Update the package description in `composer.json` and `SECURITY.md`.
 4. `git grep -i vibekit` must find nothing except in `.gitignore`. Leave the original copyright line in `LICENSE`: the MIT license requires it.
-5. Hide or remove the features that the plan does not need. To **hide** one, switch it off by default and take it out of the navigation. To **remove** one, delete its routes, controllers, services, models, jobs, pages, navigation, admin screens, settings, tests and documentation. While the app has no users, also delete its migrations instead of adding new ones that drop tables. Take one feature at a time, search for leftovers and commit. Run `npm run api:types` at the end. Hiding is one prompt. Removing is one prompt for every few features.
+5. Check that nothing of the deleted modules is left: `bash .agents/skills/vibekit/scripts/remove-module.sh --check MODULE...` with every module that the plan deletes. The menu, the dashboard, the landing page and the admin panel only show what belongs to this app.
 6. If the plan names no GitHub repository but the user wants one, try `bash .agents/skills/vibekit/scripts/publish.sh "repo-name"` again. It does nothing if GitHub is not connected.
 
 **The prompts in between** each deliver one feature that a user can try, from the database to the page. Start with the main journey. Admin screens and integrations come later.
